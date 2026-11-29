@@ -1,0 +1,57 @@
+{
+  "created_utc": "2026-11-28T20:08:33.118169+00:00",
+  "python": "3.13.16",
+  "torch": "2.13.0+cu126",
+  "system": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+  "checkpoint_sha256": "6715d53461e6d123d34ca714c7b24b8b66a726949889bcf4f72955fceb1aa430",
+  "source_sha256": {
+    "scripts/benchmark_liveness_preview.py": "c1db8a076220ebb0034934914467788b296f4d8237ebbc4c77841bfdba36f176",
+    "src/facial_attendance/liveness/inference/liveness_adapter.py": "721092b887d2dbb89d69cb72b41bc20981c2dc595e25e8241c4aeee427524604",
+    "src/facial_attendance/ui/liveness_preview.py": "71a75527e5913b8550128824bdb7509a094bb84a01500d8068410f3a4e418e46",
+    "src/facial_attendance/ui/runtime_trace.py": "e181223cd09088e51dd2553d9a66bdb0c04afc63bd7a79b34a0b141f54aeb59b"
+  },
+  "torch_threads": 1,
+  "scope": "Four seeded generated RGB crops; actual adapter including preprocessing and transfers. No physical face, spoof accuracy, camera or UI FPS measurement.",
+  "warmup": 8,
+  "iterations": 50,
+  "devices": {
+    "cpu": {
+      "hardware": "x86_64",
+      "precision": "cpu_float32",
+      "mean_ms": 45.18358779991104,
+      "p50_ms": 44.9340890008898,
+      "p95_ms": 47.90672099989024,
+      "scores": [
+        0.9250460267066956,
+        0.9495205879211426,
+        0.89020174741745,
+        0.9107299447059631
+      ],
+      "decision_agreement_with_first_device": true,
+      "max_score_difference_with_first_device": 0
+    },
+    "cuda": {
+      "hardware": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+      "precision": "cuda_float32",
+      "mean_ms": 4.177264719837694,
+      "p50_ms": 4.082595998625038,
+      "p95_ms": 4.805284999747528,
+      "scores": [
+        0.9249887466430664,
+        0.9494838118553162,
+        0.8898864388465881,
+        0.9106878638267517
+      ],
+      "decision_agreement_with_first_device": true,
+      "max_score_difference_with_first_device": 0.0003153085708618164
+    }
+  },
+  "trace_enqueue": {
+    "n": 500,
+    "p95_ms": 0.015148001693887636,
+    "mean_ms": 0.006880752014694735,
+    "written": 501,
+    "dropped": 0,
+    "error": null
+  }
+}
