@@ -429,6 +429,48 @@ class AttendanceWidgetTests(unittest.TestCase):
         self.root.deiconify()
         self.root.update()
 
+    def test_shared_theme_covers_buttons_entries_diagnostics_and_table_fonts(self):
+        import tkinter as tk
+        from tkinter import font, ttk
+
+        dashboard = self.dashboard()
+        button = ttk.Button(dashboard.results, text="Clear local profiles")
+        label = ttk.Label(dashboard.results, text="Trần Đặng Dũng — Checking…")
+        entry = ttk.Entry(dashboard.results)
+        entry.insert(0, "Trần Đặng Dũng")
+        text = tk.Text(dashboard.results, height=2)
+        text.insert("1.0", "Trần Đặng Dũng — diagnostics…")
+        for widget in (button, label, entry, text):
+            widget.pack(fill="x")
+        self.show_inspector()
+        style = ttk.Style(self.root)
+        expected = font.Font(root=self.root, font=("TkDefaultFont", 11)).actual(
+            "family"
+        )
+        for style_name in (
+            "TButton",
+            "Primary.TButton",
+            "TLabel",
+            "Card.TLabel",
+            "TCheckbutton",
+            "TNotebook.Tab",
+            "Treeview",
+            "Treeview.Heading",
+        ):
+            description = style.lookup(style_name, "font")
+            self.assertTrue(description, style_name)
+            self.assertEqual(
+                font.Font(root=self.root, font=description).actual("family"), expected
+            )
+        for widget in (entry, text):
+            self.assertEqual(
+                font.Font(root=self.root, font=widget.cget("font")).actual("family"),
+                expected,
+            )
+        self.assertEqual(button.cget("text"), "Clear local profiles")
+        self.assertEqual(entry.get(), "Trần Đặng Dũng")
+        self.assertEqual(text.get("1.0", "end-1c"), "Trần Đặng Dũng — diagnostics…")
+
     def test_inspector_scrolls_in_small_steps_and_keeps_position_on_content_resize(
         self,
     ):

@@ -216,44 +216,6 @@ class LivenessPreview:
         self.pending_evidence = None
         self._collecting = False
         self._published_at = None
-        self.reset_registration_view()
-
-    def reset_registration_view(self):
-        self._registration_reading = None
-        self._registration_reading_at = None
-        self.registration_instruction = None
-
-    def registration_view(self, now):
-        """Readable raw liveness feedback only; selected-frame admission stays separate."""
-        if (
-            self._last_capture is None
-            or not 0 <= now - self._last_capture <= self.MAX_AGE
-        ):
-            self.reset_registration_view()
-            return None
-        if (
-            self._registration_reading_at is None
-            or now - self._registration_reading_at >= self.RESULT_HOLD_SECONDS
-        ):
-            sample = self.sample
-            if sample is None or sample.frame_status not in (
-                "live",
-                "spoof",
-                "uncertain",
-            ):
-                self.reset_registration_view()
-                return None
-            self._registration_reading = LastLivenessCheck(
-                sample.frame_status,
-                sample.spoof_score,
-                1,
-                datetime.now().strftime("%H:%M:%S"),
-            )
-            self._registration_reading_at = now
-            self.registration_instruction = (
-                "Move face closer" if sample.reason == "face_too_small" else None
-            )
-        return self._registration_reading
 
     def begin_batch(self):
         """Start acquisition without extending the completed result display deadline."""

@@ -49,6 +49,7 @@ class AttendanceVerification:
         max_age_seconds,
         automatic_retry=False,
         automatic_record=False,
+        check_in=False,
         clock=monotonic,
     ):
         if not is_registration_release(release):
@@ -65,6 +66,10 @@ class AttendanceVerification:
         self.service = AttendanceService(
             store, policy=self._policy, registered_name=registered_name, clock=clock
         )
+        self.check_in = check_in
+        self.check_in_running = False
+        if check_in:
+            self.service.check_in_store = store
         self._clock = clock
         self._gate = TemporalLivenessGate()
         self._session_id = None
@@ -98,6 +103,18 @@ class AttendanceVerification:
         self._clear_attempt()
         self.service.reset()
 
+    def begin_check_in(self):
+        self.service.end_session()
+        self.service.start_session()
+        self.sync_session()
+        self.reset()
+        self.check_in_running = True
+
+    def cancel_check_in(self):
+        self.check_in_running = False
+        self.service.end_session()
+        self.sync_session()
+
     def _reset_retry_budget(self):
         self._auto_retry_available = self._automatic_retry
         self._auto_retry_in_progress = False
@@ -108,6 +125,22 @@ class AttendanceVerification:
         )
 
     def invalidate(self, code="verification_pending"):
+        if self.check_in:
+            if not self.check_in_running:
+                return
+            if code in {
+                "spoof",
+                "uncertain",
+                "unknown",
+                "invalid_verification",
+                "inference_error",
+            }:
+                self.check_in_running = False
+            # One click owns one diagnostic attempt ID even when evidence resets.
+            self._gate.reset()
+            self._expected = self._person_id = self._region = None
+            self.service.invalidate_capture(code)
+            return
         if code == "spoof":
             self._auto_retry_in_progress = False
         self._clear_attempt()
@@ -128,13 +161,15 @@ class AttendanceVerification:
 
     def pending_capture(self):
         """A newer capture supersedes permission, while keeping the live streak."""
+        if self.check_in and not self.check_in_running:
+            return
         self._expected = None
         if self.service.state.can_record:
             self.service.invalidate_capture("verification_pending")
 
     def expect(self, token, request, captured_at):
         """Register just the current detector result whose existing inference job was submitted."""
-        if not self._session_id:
+        if not self._session_id or (self.check_in and not self.check_in_running):
             return
         retry_after_spoof = self.service.state.code == "spoof"
         if retry_after_spoof and not self._auto_retry_available:
@@ -272,13 +307,19 @@ class AttendanceVerification:
         ):
             return None
         # The existing gate measures capture time and is reset on a break in continuity.
-        if self._gate.last_time - self._gate.started < AUTO_RECORD_SECONDS:
+        if (
+            not self.check_in
+            and self._gate.last_time - self._gate.started < AUTO_RECORD_SECONDS
+        ):
             return None
         result = self.service.record()
         if result.code in {"recorded", "already_recorded"}:
             self._recorded_people.add(self._person_id)
         elif result.code == "save_failed":
             self._auto_write_failed = True
+        if self.check_in:
+            self.check_in_running = False
+            self.service.end_session()
         return result
 
     def _fresh(self, captured_at):

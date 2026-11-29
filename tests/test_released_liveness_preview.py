@@ -214,20 +214,6 @@ class ReleasedPreviewTests(unittest.TestCase):
         self.preview.clear()
         self.assertIsNone(self.preview.instruction(0.1))
 
-    def test_registration_feedback_keeps_label_while_raw_results_continue(self):
-        self.sample(0)
-        self.assertEqual(self.preview.registration_view(0).decision, "live")
-        for index in range(1, 26):
-            now = index * self.preview.RESULT_HOLD_SECONDS / 25
-            self.sample(index, timestamp=now, prediction=SPOOF)
-            reading = self.preview.registration_view(now)
-            self.assertEqual(reading.decision, "live" if index < 25 else "spoof")
-            self.assertEqual(self.preview.sample.frame_status, "spoof")
-        self.assertIsNone(
-            self.preview.registration_view(self.preview.RESULT_HOLD_SECONDS + 0.9)
-        )
-        self.assertIsNone(self.preview._registration_reading)
-
     def test_gap_and_expiry_discard_batch(self):
         self.fill()
         self.assertIsNone(self.preview.view(3.01))

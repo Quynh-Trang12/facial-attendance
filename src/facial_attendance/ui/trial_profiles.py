@@ -1,5 +1,6 @@
 """Reference collection for session-only and persistent local profiles."""
 
+import sqlite3
 from dataclasses import dataclass
 from time import monotonic
 from uuid import uuid4
@@ -97,11 +98,13 @@ class TrialProfiles:
         liveness_provenance=None,
         pose_estimator=None,
         trace=None,
+        clear_check_ins=None,
     ):
         import tkinter as tk
         from tkinter import ttk
 
         self.trace = trace
+        self.clear_check_ins = clear_check_ins
         self.session = RecognitionEvaluation()
         self.store = store
         self._liveness_provenance = liveness_provenance
@@ -698,13 +701,17 @@ class TrialProfiles:
 
             if not messagebox.askyesno(
                 "Clear local profiles",
-                "Delete all saved local face templates from this device?",
+                "Delete all saved local face templates and all check-in records from this device?"
+                if self.clear_check_ins is not None
+                else "Delete all saved local face templates from this device?",
                 parent=self.form,
             ):
                 return
             try:
+                if self.clear_check_ins is not None:
+                    self.clear_check_ins()
                 self.store.save(empty_gallery())
-            except ValueError as error:
+            except (ValueError, OSError, sqlite3.Error) as error:
                 self.status.set(str(error))
                 return
         self.session.reset()
@@ -716,7 +723,11 @@ class TrialProfiles:
             self.name.set("")
             self._update_controls()
         self.on_gallery_change()
-        self.status.set("Profiles and reference photos cleared.")
+        self.status.set(
+            "Profiles, reference photos and check-in records cleared."
+            if self.clear_check_ins is not None
+            else "Profiles and reference photos cleared."
+        )
 
     def close(self):
         self.invalidate_source()

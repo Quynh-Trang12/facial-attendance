@@ -182,7 +182,7 @@ def corner_segments(box):
 
 
 def apply_theme(root):
-    from tkinter import ttk
+    from tkinter import font, ttk
 
     style = ttk.Style(root)
     name = "facial-attendance"
@@ -277,6 +277,19 @@ def apply_theme(root):
             },
         )
     style.theme_use(name)
+    # Use the same explicit description as the existing dashboard and overlays.
+    # On the verified X11/Tk runtime, inherited named fonts select malformed
+    # fallback glyphs for ellipsis and Vietnamese text. The option database also
+    # covers classic Text/Entry widgets in developer and registration windows.
+    body_font = ("TkDefaultFont", 11)
+    root.option_add("*Font", body_font)
+    style.configure(".", font=body_font)
+    style.configure(
+        "Treeview",
+        font=body_font,
+        rowheight=font.Font(root=root, font=body_font).metrics("linespace") + 8,
+    )
+    style.configure("Treeview.Heading", font=("TkDefaultFont", 11, "bold"))
     root.configure(background=BG)
 
 
@@ -292,6 +305,8 @@ class Dashboard:
         retry_attendance=None,
         retrying_after_spoof=None,
         automatic_record=False,
+        begin_check_in=None,
+        cancel_check_in=None,
     ):
         import tkinter as tk
         from tkinter import font, ttk
@@ -411,15 +426,22 @@ class Dashboard:
         ).pack(anchor="w", pady=(0, 8))
         self.attendance_view = None
         if attendance is not None:
-            from .attendance_view import AttendanceView
+            if getattr(attendance, "check_in_store", None) is not None:
+                from .check_in_view import CheckInView
 
-            self.attendance_view = AttendanceView(
-                self,
-                attendance,
-                retry_verification=retry_attendance,
-                retrying_after_spoof=retrying_after_spoof,
-                automatic_record=automatic_record,
-            )
+                self.attendance_view = CheckInView(
+                    self, attendance, begin=begin_check_in, cancel=cancel_check_in
+                )
+            else:
+                from .attendance_view import AttendanceView
+
+                self.attendance_view = AttendanceView(
+                    self,
+                    attendance,
+                    retry_verification=retry_attendance,
+                    retrying_after_spoof=retrying_after_spoof,
+                    automatic_record=automatic_record,
+                )
         self._camera_state = None
         self._results = None
         self._preview_phase = "idle"

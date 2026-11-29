@@ -26,10 +26,10 @@ class FacePose:
         vertical = self.vertical - neutral.vertical
         if dx:
             # Source x is reversed on the mirrored preview; screen left is source right.
-            return -dx * horizontal >= 0.045 and abs(vertical) <= 0.14
+            return -dx * horizontal >= 0.045 and abs(vertical) <= 0.11
         # Pitch moves the mouth as well as the nose. Requiring a large ratio
         # change forces exaggerated tilts; accept a small change from neutral.
-        return dy * vertical >= 0.015 and abs(horizontal) <= 0.16
+        return dy * vertical >= 0.009 and abs(horizontal) <= 0.16
 
 
 def measure_pose(landmarks):

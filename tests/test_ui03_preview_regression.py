@@ -71,6 +71,14 @@ class PanelRenderTests(unittest.TestCase):
         app._trial_profiles = SimpleNamespace(active=True)
         app._developer_mode = True
         preview = app.liveness_preview = LivenessPreview(THRESHOLD)
+        for index in range(45):
+            preview.accept(
+                (1, index),
+                legacy.BOX,
+                self.now - (44 - index) * 0.05,
+                Envelope(ui_state="preview"),
+                {"status": "live", "spoof_score": 0.1, "threshold": THRESHOLD},
+            )
         for index, phase in enumerate(
             ("preview", "idle", "checking", "preview", "idle")
         ):
@@ -111,6 +119,51 @@ class PanelRenderTests(unittest.TestCase):
         )
         self.assertEqual(
             tuple(card.value for card in cards), ("Unknown", "live", "Happy")
+        )
+
+    def test_registration_card_uses_the_same_completed_45_sample_scan_as_standard(self):
+        from facial_attendance.ui.liveness_preview import THRESHOLD, LivenessPreview
+        from facial_attendance.ui.webcam_prototype import Envelope
+
+        app = self.app
+        app._local_workspace = True
+        app._developer_mode = True
+        app._trained_emotion_enabled = False
+        app._trial_profiles = SimpleNamespace(active=True)
+        app._can_start_local_registration = Mock(return_value=False)
+        app._dashboard = Mock()
+        app._ui_time = self.now
+        app.controller.state = Envelope(ui_state="preview")
+        preview = app.liveness_preview = LivenessPreview(THRESHOLD)
+        for index in range(44):
+            preview.accept(
+                (1, index),
+                legacy.BOX,
+                self.now - (44 - index) * 0.05,
+                Envelope(ui_state="preview"),
+                {"status": "live", "spoof_score": 0.1, "threshold": THRESHOLD},
+            )
+        app._render()
+        self.assertIsNone(app._dashboard.update_preview.call_args.kwargs["scan"])
+        preview.accept(
+            (1, 44),
+            legacy.BOX,
+            self.now,
+            Envelope(ui_state="preview"),
+            {"status": "live", "spoof_score": 0.1, "threshold": THRESHOLD},
+        )
+        for active in (True, False):
+            app._trial_profiles.active = active
+            app._render()
+            scan = app._dashboard.update_preview.call_args.kwargs["scan"]
+            self.assertIs(scan, preview.display_view(self.now))
+            self.assertEqual((scan.decision, scan.valid_frames), ("live", 45))
+        preview.begin_batch()
+        app._trial_profiles.active = True
+        app._ui_time = self.now + 0.05
+        app._render()
+        self.assertIs(
+            app._dashboard.update_preview.call_args.kwargs["scan"], preview.last_check
         )
 
     def test_registration_outline_ignores_recognition_visibility_handoff(self):
@@ -241,6 +294,7 @@ class PanelRenderTests(unittest.TestCase):
         app.registration_button = Mock()
         app.liveness_preview = SimpleNamespace(
             current=lambda *args: None,
+            display_view=lambda *args: None,
             display_text=lambda *args: "Liveness · Collecting frames…",
         )
         app._trial_profiles = SimpleNamespace(

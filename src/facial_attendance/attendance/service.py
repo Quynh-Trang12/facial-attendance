@@ -267,10 +267,12 @@ class AttendanceService:
                 record = self._store._insert(
                     self._session_id, identity.person_id, identity.name
                 )
+                code = "recorded" if record is not None else "already_recorded"
+                if record is None and hasattr(self._store, "find_today"):
+                    record = self._store.find_today(identity.person_id)
             except (OSError, sqlite3.Error):
                 self._clear("save_failed")
             else:
-                code = "recorded" if record is not None else "already_recorded"
                 self._clear(code)
                 self._state = AttendanceState(code, record=record)
             return self._state

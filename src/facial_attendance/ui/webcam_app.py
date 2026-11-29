@@ -633,7 +633,11 @@ class LiveWebcamApp:
             and attendance_verification.automatic_record
         )
         if attendance_verification is not None:
-            title += " · Attendance test"
+            title += (
+                " · Check-in"
+                if getattr(attendance_verification, "check_in", False)
+                else " · Attendance test"
+            )
             if automatic_record:
                 title += " · Auto record"
         root.title(title)
@@ -683,6 +687,8 @@ class LiveWebcamApp:
                     else None
                 ),
                 automatic_record=automatic_record,
+                begin_check_in=self._begin_check_in,
+                cancel_check_in=self._cancel_check_in,
             )
             camera_parent = self._dashboard.camera_card
             self.source_label.set("Live Camera")
@@ -871,6 +877,11 @@ class LiveWebcamApp:
                 ),
                 pose_estimator=pose_estimator,
                 trace=runtime_trace,
+                clear_check_ins=(
+                    self._clear_check_ins
+                    if getattr(attendance, "check_in_store", None) is not None
+                    else None
+                ),
             )
             if self._local_workspace:
                 from .registration_overlay import RegistrationOverlay
@@ -879,7 +890,7 @@ class LiveWebcamApp:
                 self.registration_button.configure(text="Register new person")
                 ttk.Button(
                     profile_controls,
-                    text="Clear local profiles…",
+                    text="Clear local profiles",
                     command=self._trial_profiles.clear,
                 ).pack(anchor="w")
             else:
@@ -1207,6 +1218,44 @@ class LiveWebcamApp:
 
             self._dashboard.set_camera(camera_status(False, False))
         self._render()
+
+    def _begin_check_in(self):
+        verification = self._attendance_verification
+        verification.begin_check_in()
+        # Count only captures acquired after this button press.
+        self.liveness_preview.clear()
+        self._trace_check_in("started")
+
+    def _clear_check_ins(self):
+        verification = self._attendance_verification
+        verification.service.check_in_store.clear()
+        verification.cancel_check_in()
+        view = self._dashboard.attendance_view
+        view.reset()
+        self._trace_check_in("cleared")
+
+    def _cancel_check_in(self):
+        self._trace_check_in("cancelled")
+        self._attendance_verification.cancel_check_in()
+
+    def _trace_check_in(self, outcome, record=None):
+        trace = getattr(self, "runtime_trace", None)
+        if trace is not None:
+            verification = self._attendance_verification
+            trace.record(
+                "check_in",
+                attempt_id=verification._attempt_id,
+                status=outcome,
+                attendance_session_id=verification._session_id,
+                subject_key=sha256(
+                    f"{trace.session_id}:{record.person_id}".encode()
+                ).hexdigest()
+                if record
+                else None,
+                details_json=json.dumps(
+                    {"record_id": record.attendance_id if record else None}
+                ),
+            )
 
     def _detector_is_idle(self, now):
         since = getattr(self, "_no_face_since", None)
@@ -1665,6 +1714,7 @@ class LiveWebcamApp:
             if attendance_verified and attendance_verification.automatic_record:
                 receipt = attendance_verification.record_automatically()
                 if receipt is not None:
+                    self._trace_check_in(receipt.code, receipt.record)
                     self._dashboard.attendance_view.show_record_result(receipt)
         trace = getattr(self, "runtime_trace", None)
         if trace is not None and attendance_verification is not None:
@@ -1673,6 +1723,16 @@ class LiveWebcamApp:
             trace_key = (service.session_id, attendance_state.code)
             if trace_key != getattr(self, "_trace_attendance_key", None):
                 self._trace_attendance_key = trace_key
+                if getattr(
+                    attendance_verification, "check_in", False
+                ) and attendance_state.code in {
+                    "spoof",
+                    "unknown",
+                    "uncertain",
+                    "inference_error",
+                    "invalid_verification",
+                }:
+                    self._trace_check_in(attendance_state.code)
                 trace.record(
                     "attendance",
                     token=self.live.token,
@@ -1784,6 +1844,15 @@ class LiveWebcamApp:
         trace.record(
             "inference",
             token=completed.token,
+            attempt_id=getattr(
+                getattr(self, "_attendance_verification", None), "_attempt_id", None
+            )
+            if getattr(
+                getattr(self, "_attendance_verification", None),
+                "check_in_running",
+                False,
+            )
+            else None,
             capture_id=context.capture_id if context is not None else None,
             captured_monotonic_s=source[2] if request is not None else None,
             status=prediction.get("status", "error"),
@@ -1940,11 +2009,7 @@ class LiveWebcamApp:
         preview = getattr(self, "liveness_preview", None)
         if workspace and preview is not None and len(boxes) == 1:
             if liveness_result is None:
-                reading = (
-                    preview.registration_view(now)
-                    if getattr(getattr(self, "_trial_profiles", None), "active", False)
-                    else preview.display_view(now)
-                )
+                reading = preview.display_view(now)
                 decision = reading.decision if reading else None
             else:
                 decision = liveness_result.value
@@ -2002,17 +2067,13 @@ class LiveWebcamApp:
         registering = bool(
             getattr(getattr(self, "_trial_profiles", None), "active", False)
         )
-        registration_scan = (
-            liveness_preview.registration_view(render_time)
-            if registering and liveness_preview is not None
+        liveness_scan = (
+            liveness_preview.display_view(render_time)
+            if liveness_preview is not None
             else None
         )
         liveness_reading = (
-            f"Liveness · {registration_scan.decision}"
-            if registration_scan is not None
-            else "Liveness · Checking…"
-            if registering
-            else liveness_preview.display_text(render_time)
+            liveness_preview.display_text(render_time)
             if liveness_preview is not None
             else None
         )
@@ -2079,11 +2140,7 @@ class LiveWebcamApp:
                 view,
                 emotion_view,
                 detecting=self.live.status.startswith("Processing"),
-                scan=registration_scan
-                if registering
-                else liveness_preview.display_view(render_time)
-                if liveness_preview is not None
-                else None,
+                scan=liveness_scan,
                 last_scan=liveness_preview.last_check
                 if liveness_preview is not None
                 else None,
@@ -2093,11 +2150,7 @@ class LiveWebcamApp:
                 batch_frames=liveness_preview.MAX_FRAMES
                 if liveness_preview is not None
                 else 45,
-                liveness_instruction=(
-                    liveness_preview.registration_instruction
-                    if registering
-                    else liveness_preview.instruction(render_time)
-                )
+                liveness_instruction=liveness_preview.instruction(render_time)
                 if liveness_preview is not None
                 else None,
                 registering=bool(
@@ -2253,9 +2306,7 @@ class LiveWebcamApp:
                 emotion_view.label if emotion_view is not None else "Waiting for a face"
             )
             liveness = (
-                registration_scan.decision
-                if registration_scan is not None
-                else "Checking…"
+                liveness_scan.decision if liveness_scan is not None else "Checking…"
             )
         summary = (
             f"{status}\n\n"
@@ -2454,7 +2505,6 @@ class LiveWebcamApp:
                 self._registration_requested = False
                 profiles.show()
                 self._registration_entry = None
-                self.liveness_preview.reset_registration_view()
                 self.presentation.reset()
                 self._presentation_request = None
                 self.live.reset()
@@ -2462,7 +2512,10 @@ class LiveWebcamApp:
                 return
             attendance_verification = getattr(self, "_attendance_verification", None)
             if attendance_verification is not None:
-                attendance_verification.invalidate()
+                if getattr(attendance_verification, "check_in", False):
+                    self._cancel_check_in()
+                else:
+                    attendance_verification.invalidate()
             self._render()
             return
         state = self.controller.state
@@ -2794,7 +2847,7 @@ def main(argv=None) -> int:
     parser.add_argument(
         "--attendance",
         action="store_true",
-        help="Show attendance controls. Recording requires isolated attendance test mode.",
+        help="Enable verified daily check-in and today’s attendance list.",
     )
     parser.add_argument(
         "--attendance-db",
@@ -2935,7 +2988,7 @@ def main(argv=None) -> int:
         parser.error(
             "--detector-device cuda requires the released liveness checkpoint."
         )
-    if args.attendance_verification_test and liveness_checkpoint is None:
+    if args.attendance and liveness_checkpoint is None:
         parser.error(
             "Candidate verification requires the released AENet-Full checkpoint."
         )
@@ -2981,6 +3034,7 @@ def main(argv=None) -> int:
             args.local_profile_db or LOCAL_BOX_PROFILE_DB, crop_to_detector_box=True
         )
         if args.attendance:
+            from ..attendance.check_ins import CheckInStore
             from ..attendance.service import AttendanceService
             from ..attendance.store import AttendanceStore
             from ..config import load_paths
@@ -2991,9 +3045,17 @@ def main(argv=None) -> int:
                     load_paths(
                         workspace_root / "configs/project.toml", root=workspace_root
                     ).attendance
-                    / "attendance.sqlite3"
+                    / (
+                        "attendance.sqlite3"
+                        if args.attendance_verification_test
+                        else "check-ins.sqlite3"
+                    )
                 )
-                store = AttendanceStore(attendance_path)
+                store = (
+                    AttendanceStore(attendance_path)
+                    if args.attendance_verification_test
+                    else CheckInStore(attendance_path)
+                )
                 for profile_path in (
                     profile_store.path,
                     LOCAL_PROFILE_DB.resolve(),
@@ -3042,7 +3104,7 @@ def main(argv=None) -> int:
         ) as error:
             parser.exit(1, f"AENet-Full unavailable: {error}\n")
     attendance_verification = None
-    if args.attendance_verification_test:
+    if args.attendance:
         from ..attendance.verification import AttendanceVerification
 
         def registered_name(person_id):
@@ -3059,7 +3121,9 @@ def main(argv=None) -> int:
                 registered_name,
                 max_age_seconds=LiveWebcamApp.MAX_AGE,
                 automatic_retry=args.attendance_auto_retry_test,
-                automatic_record=args.attendance_auto_record_test,
+                automatic_record=args.attendance_auto_record_test
+                or not args.attendance_verification_test,
+                check_in=not args.attendance_verification_test,
             )
         except (ValueError, KeyError) as error:
             parser.error(f"Candidate attendance verification is unavailable: {error}")

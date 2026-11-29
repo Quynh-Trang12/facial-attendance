@@ -208,6 +208,21 @@ class GuidedRegistrationTests(unittest.TestCase):
         self.profiles.change_consent()
         self.profiles.name.set("Vy")
 
+    def test_clear_profiles_also_clears_check_ins_only_after_confirmation(self):
+        self.profiles.clear_check_ins = Mock()
+        messagebox = Mock()
+        messagebox.askyesno.return_value = False
+        with patch.dict(
+            sys.modules, {"tkinter": SimpleNamespace(messagebox=messagebox)}
+        ):
+            self.profiles.clear()
+            self.profiles.clear_check_ins.assert_not_called()
+            messagebox.askyesno.return_value = True
+            self.profiles.clear()
+        self.profiles.clear_check_ins.assert_called_once_with()
+        self.assertEqual(len(self.store.load().people), 0)
+        self.assertIn("check-in records cleared", self.profiles.status.get())
+
     def test_cuda_release_requires_matching_prediction_precision(self):
         self.profiles._liveness_provenance = {
             **REGISTRATION_RELEASE,
@@ -788,9 +803,7 @@ class GuidedRegistrationTests(unittest.TestCase):
         app.presentation.view.return_value = DisplayResult("Preview", "Unknown", "", "")
         for index in range(20):
             at = self.now + index * 0.1
-            app.controller.begin_capture(
-                np.ones((240, 320, 3), np.uint8), [BOX]
-            )
+            app.controller.begin_capture(np.ones((240, 320, 3), np.uint8), [BOX])
             rec = Recognition(
                 "existing" if index % 2 else None,
                 "Existing" if index % 2 else None,
