@@ -74,6 +74,32 @@ class RegistrationPoseTests(unittest.TestCase):
                 self.assertFalse(pose.matches((0, -1), neutral))
                 self.assertFalse(pose.matches((0, 1), neutral))
 
+    def test_smaller_turns_and_tilts_match_the_requested_direction(self):
+        neutral = measure_pose(landmark_fixture(mouth_depth=20))
+        for args, direction in (
+            ({"yaw": 10}, (-1, 0)),
+            ({"yaw": -10}, (1, 0)),
+            ({"pitch": -6}, (0, -1)),
+            ({"pitch": 6}, (0, 1)),
+        ):
+            with self.subTest(args=args):
+                pose = measure_pose(landmark_fixture(mouth_depth=20, **args))
+                for candidate in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                    self.assertEqual(
+                        pose.matches(candidate, neutral), candidate == direction
+                    )
+
+    def test_small_neutral_movements_do_not_complete_directional_steps(self):
+        neutral = measure_pose(landmark_fixture(mouth_depth=20))
+        for yaw in (-2, 0, 2):
+            for pitch in (-2, 0, 2):
+                with self.subTest(yaw=yaw, pitch=pitch):
+                    pose = measure_pose(
+                        landmark_fixture(yaw=yaw, pitch=pitch, mouth_depth=20)
+                    )
+                    for direction in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                        self.assertFalse(pose.matches(direction, neutral))
+
     def test_compensates_modest_roll_and_rejects_unreliable_landmarks(self):
         frontal = measure_pose(landmark_fixture(roll=14))
         self.assertTrue(frontal.matches(None, None))

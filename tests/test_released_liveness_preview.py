@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from facial_attendance.ui.liveness_preview import (
+    MIN_FACE_AREA_FRACTION,
     THRESHOLD,
     LivenessPreview,
     ReleasedLiveness,
@@ -213,6 +214,20 @@ class ReleasedPreviewTests(unittest.TestCase):
         self.preview.clear()
         self.assertIsNone(self.preview.instruction(0.1))
 
+    def test_registration_feedback_keeps_label_while_raw_results_continue(self):
+        self.sample(0)
+        self.assertEqual(self.preview.registration_view(0).decision, "live")
+        for index in range(1, 26):
+            now = index * self.preview.RESULT_HOLD_SECONDS / 25
+            self.sample(index, timestamp=now, prediction=SPOOF)
+            reading = self.preview.registration_view(now)
+            self.assertEqual(reading.decision, "live" if index < 25 else "spoof")
+            self.assertEqual(self.preview.sample.frame_status, "spoof")
+        self.assertIsNone(
+            self.preview.registration_view(self.preview.RESULT_HOLD_SECONDS + 0.9)
+        )
+        self.assertIsNone(self.preview._registration_reading)
+
     def test_gap_and_expiry_discard_batch(self):
         self.fill()
         self.assertIsNone(self.preview.view(3.01))
@@ -269,13 +284,12 @@ class QualityDiagnosticsTests(unittest.TestCase):
 
         from facial_attendance.ui.dashboard import preview_results
         from facial_attendance.ui.diagnostics import Diagnostics
-        from facial_attendance.ui.liveness_preview import MIN_FACE_AREA_FRACTION
         from facial_attendance.ui.webcam_prototype import StubAdapters
 
         model = ReleasedLiveness.__new__(ReleasedLiveness)
         model.adapter = Mock()
         model.provenance = {"threshold": THRESHOLD}
-        model.minimum_face_area_fraction = MIN_FACE_AREA_FRACTION
+        model.minimum_face_area_fraction = 168 * 238 / (640 * 480)
         model._pose_source = None
         frame = np.zeros((480, 640, 3), dtype=np.uint8)
         for width, expected in ((167, "uncertain"), (168, "live"), (169, "live")):
@@ -382,7 +396,7 @@ class ReleasedLivenessStartupTests(unittest.TestCase):
             "yunet.onnx",
             device="cpu",
             detector_device="cpu",
-            minimum_face_area_fraction=0.13015625,
+            minimum_face_area_fraction=MIN_FACE_AREA_FRACTION,
         )
         self.assertTrue(trained.call_args.kwargs["crop_to_detector_box"])
         profile_store = app.call_args.kwargs["local_profile_store"]
@@ -441,9 +455,13 @@ class ReleasedLivenessStartupTests(unittest.TestCase):
                     released.call_args.kwargs["minimum_face_area_fraction"], 0.10
                 )
                 info = app.call_args.kwargs["runtime_info"]
-                self.assertEqual(info["processing_device"], "CPU + CUDA")
-                self.assertEqual(info["liveness_device"], liveness.upper())
-                self.assertEqual(info["detector_device"], detector.upper())
+                self.assertEqual(info["processing_device"], "CPU + GPU")
+                self.assertEqual(
+                    info["liveness_device"], "GPU" if liveness == "cuda" else "CPU"
+                )
+                self.assertEqual(
+                    info["detector_device"], "GPU" if detector == "cuda" else "CPU"
+                )
                 self.assertEqual(released.call_args.kwargs["detector_device"], detector)
                 for component in ("recognition_device", "emotion_device"):
                     self.assertEqual(info[component], "CPU")
