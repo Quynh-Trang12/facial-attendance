@@ -2,7 +2,7 @@
 
 Document version: **LIV-04-v17**, revised **28 November 2026**. Task owner: **Trang**. Independent reviewer: **Vỹ**. LIV-04 is defined in the [Project Tracker](../README.md#project-tracker), where its updates and records are maintained.
 
-LIV-04 compares four ResNet-18 liveness configurations and supplies a selected checkpoint, saved results and runnable inference/reproduction routes. Inputs are CelebA-Spoof images, fixed splits and bound caches. The model predates crop review. Native revised Colab/Windows/macOS execution and full attendance integration remain unverified.
+LIV-04 compares four ResNet-18 liveness configurations and supplies a selected checkpoint, saved results and runnable inference/reproduction routes. Inputs are CelebA-Spoof images, fixed splits and bound caches. The model predates crop review. The released model is integrated into the [webcam application](attendance-demo.md). Native revised Colab/Windows/macOS notebook execution and comprehensive acceptance of the latest attendance workflow remain unverified.
 
 ## Results and limits
 
@@ -37,8 +37,8 @@ Both commands execute saved-evidence rendering and retain tables/figures in the 
 To try your own input:
 
 1. Complete the OS-specific environment setup above.
-2. Download the selected 44.8 MB checkpoint from the [artifact index](../evidence/liveness/submission-artifacts.json) into its selected_model.local_path, creating the parent folders. Default inference verifies it against the saved model-choice checksum.
-3. For full images or recordings, prepare the pinned face detector; its CLI verifies the downloaded bytes.
+2. Use the bundled 44.8 MB [checkpoint](../artifacts/models/liveness/liveness-inference.pt). The [artifact index](../evidence/liveness/submission-artifacts.json) supplies a download source if it is missing. Default inference verifies the bundled file checksum; an explicit run directory selects its archived validation winner.
+3. For full images or recordings, verify the bundled face detector with the preparation CLI below; it downloads only when the asset is missing.
 4. Use the appropriate image or folder command below. The checkpoint's validation threshold remains fixed.
 
 ```sh
@@ -129,7 +129,7 @@ For an already prepared Linux GPU environment, [public-test orchestration](../sc
 python scripts/run_liveness_public_test.py evaluate --source-root . --project-root /path/with-capacity/liveness-evaluation --run-root evidence/liveness/liveness-continuation --output-root /path/to/writable/marker-results
 ```
 
-Inputs must include the published test cache and frozen training outputs. This command performs evaluation, not training. Use each entry point's `--help` for overrides; relative dataset/camera settings resolve from the project root through [project.toml](../configs/project.toml).
+Inputs must include the published test cache and frozen training outputs. This command performs evaluation, not training. Use each entry point's `--help` for overrides; relative dataset/camera settings resolve from the project root through [paths.toml](../configs/paths.toml).
 
 </details>
 

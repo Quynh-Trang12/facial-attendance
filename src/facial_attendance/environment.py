@@ -154,7 +154,7 @@ def check_environment(root: Path, *, device: str = "cuda") -> dict:
         device=device,
     )
     versions = check_versions(root)
-    paths = load_paths(root / "configs/project.toml", root=root)
+    paths = load_paths(root / "configs/paths.toml", root=root)
     # A single lazy boundary keeps --help/policy tests lightweight and lets main()
     # record missing-package/import failures in JSON instead of crashing at startup.
     from .runtime_checks import check_runtime

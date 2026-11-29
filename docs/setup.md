@@ -1,6 +1,6 @@
 # Setup
 
-Use Python 3.13.x and the repository root as the working directory. Install once into a project environment, then follow the [module guide](../README.md#start-here). Inference and saved inspection use CPU; liveness training/evaluation reproduction uses the [Colab notebook](../notebooks/liveness-training-and-evaluation.ipynb).
+Use Python 3.13.x and the repository root as the working directory. Install once into a project environment, then follow the [module guide](../README.md#start-here). Inference defaults to CPU, with optional CUDA devices described in the [demo guide](attendance-demo.md#cpu-and-cuda-execution); liveness training/evaluation reproduction uses the [Colab notebook](../notebooks/liveness-training-and-evaluation.ipynb).
 
 ## 1. Open a terminal and select the environment
 
@@ -58,6 +58,10 @@ python -c "import sys; print(sys.executable); print(sys.version)"
 python -m pip --version
 ```
 
+## Dependency and configuration files
+
+Use [the dependency profile index](../requirements/README.md) to distinguish current CPU/CUDA installation from historical isolated GUI environments. [The configuration index](../configs/README.md) explains each TOML file and the final Emotion JSON configuration. Different training schemas and device profiles are intentionally separate.
+
 ## 3. Check the device
 
 After activation, the same command works on all supported OSs:
@@ -83,7 +87,23 @@ $env:PYTHONPATH = "src"
 python -m unittest discover -s tests -t . -v
 ```
 
-Expected: OK; failures and skips describe their own scope. The cache-publication fixture checks real disk capacity, so leave more than 2 GiB free. Tests are grouped under [liveness](../tests/liveness/) and [recognition](../tests/recognition/), with shared configuration/runtime tests at the root. A passing suite does not establish dataset truth, accuracy or live webcam integration.
+Expected: OK; failures and skips describe their own scope. The source submission includes the selected model weights and detector. To include the opt-in Face/liveness model tests, set the paths below before the same discovery command.
+
+```sh
+# Linux/macOS; paths are relative to the repository root
+export FA_FACE_CHECKPOINT=artifacts/models/recognition/face-recognition-resnet18.pt
+export FA_LIVENESS_RELEASE=artifacts/models/liveness/liveness-inference.pt
+export FA_LIVENESS_YUNET=artifacts/detectors/face_detection_yunet_2023mar.onnx
+```
+
+```powershell
+# Windows PowerShell
+$env:FA_FACE_CHECKPOINT = "artifacts/models/recognition/face-recognition-resnet18.pt"
+$env:FA_LIVENESS_RELEASE = "artifacts/models/liveness/liveness-inference.pt"
+$env:FA_LIVENESS_YUNET = "artifacts/detectors/face_detection_yunet_2023mar.onnx"
+```
+
+The cache-publication fixture checks real disk capacity, so leave more than 2 GiB free. Tests are grouped under [liveness](../tests/liveness/) and [recognition](../tests/recognition/), with shared configuration/runtime tests at the root. A passing suite does not establish dataset truth, accuracy or live webcam integration.
 
 ## 4. Download and check the dataset
 
@@ -271,7 +291,7 @@ Current native checks cover Linux CPU behavior and one selected-checkpoint CUDA 
 
 ### Dataset configuration
 
-[project.toml](../configs/project.toml) resolves relative locations from the repository root. CLI `--data-root`, `--cache-dir` and `--config` options select existing storage or another configuration; they do not imply moving data. Use [storage guidance](../data/README.md) and keep secrets out of source/output.
+[paths.toml](../configs/paths.toml) resolves relative locations from the repository root. CLI `--data-root`, `--cache-dir` and `--config` options select existing storage or another configuration; they do not imply moving data. Use [storage guidance](../data/README.md) and keep secrets out of source/output.
 
 <a id="execution-evidence-and-review-records"></a>
 

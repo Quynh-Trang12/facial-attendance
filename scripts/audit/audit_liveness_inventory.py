@@ -32,7 +32,7 @@ from facial_attendance.recognition.data_loader import image_transform  # noqa: E
 
 def parse_arguments(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", type=Path, default=ROOT / "configs/project.toml")
+    parser.add_argument("--config", type=Path, default=ROOT / "configs/paths.toml")
     parser.add_argument("--data-root", type=Path)
     inputs = parser.add_mutually_exclusive_group(required=True)
     inputs.add_argument(
