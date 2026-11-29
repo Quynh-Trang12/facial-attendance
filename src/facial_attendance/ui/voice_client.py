@@ -2,9 +2,9 @@
 
 import json
 import os
-import select
 import subprocess
 import time
+from contextlib import suppress
 from pathlib import Path
 from queue import Empty, Full, Queue
 from threading import Event, Thread
@@ -117,10 +117,29 @@ class VoiceClient:
             ) from error
         return message
 
+    @staticmethod
+    def _read_responses(stream, inbox, stopped):
+        # A blocking reader works with subprocess pipes on both POSIX and Windows.
+        with stream:
+            while not stopped.is_set():
+                try:
+                    line = stream.readline(MAX_FRAME + 1)
+                except OSError:
+                    line = b""
+                while not stopped.is_set():
+                    try:
+                        inbox.put(line, timeout=0.025)
+                    except Full:
+                        continue
+                    break
+                if not line:
+                    break
+
     def _run(self, command, cwd):
-        process = None
+        process = reader = None
+        inbox = Queue(maxsize=4)
+        stop_reader = Event()
         pending = {"boot": (time.monotonic(), self._boot_timeout)}
-        buffer = bytearray()
         shutdown_at = None
         try:
             process = subprocess.Popen(
@@ -134,6 +153,14 @@ class VoiceClient:
                     if key not in {"PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV"}
                 },
             )
+            response_reader = Thread(
+                target=self._read_responses,
+                args=(process.stdout, inbox, stop_reader),
+                name="voice-response-reader",
+                daemon=True,
+            )
+            response_reader.start()
+            reader = response_reader
             while True:
                 now = time.monotonic()
                 if self._stopped.is_set() and shutdown_at is None:
@@ -155,34 +182,26 @@ class VoiceClient:
                         break
                 elif any(now - started > limit for started, limit in pending.values()):
                     raise TimeoutError
-                if not select.select([process.stdout], [], [], 0.025)[0]:
+                try:
+                    line = inbox.get(timeout=0.025)
+                except Empty:
                     continue
-                chunk = os.read(process.stdout.fileno(), MAX_FRAME)
-                if not chunk:
+                if not line:
                     if shutdown_at is not None:
                         break
                     raise EOFError
-                buffer.extend(chunk)
-                while b"\n" in buffer:
-                    line, _, remainder = buffer.partition(b"\n")
-                    buffer = bytearray(remainder)
-                    if len(line) >= MAX_FRAME:
-                        raise WorkerProtocolError(
-                            "Voice response exceeded its size limit."
-                        )
-                    response = self._response(line, pending)
-                    received = time.monotonic()
-                    identifier = response["id"]
-                    started, _ = pending.pop(identifier)
-                    if identifier == "shutdown":
-                        return
-                    if shutdown_at is None:
-                        response["round_trip_ms"] = (received - started) * 1000
-                        self._events.put_nowait(response)
-                    if identifier == "boot" and not response["ok"]:
-                        return
-                if len(buffer) >= MAX_FRAME:
-                    raise WorkerProtocolError("Voice response exceeded its size limit.")
+                if len(line) > MAX_FRAME or not line.endswith(b"\n"):
+                    raise WorkerProtocolError("Incomplete or oversized voice response.")
+                response = self._response(line, pending)
+                identifier = response["id"]
+                started, _ = pending.pop(identifier)
+                if identifier == "shutdown":
+                    return
+                if shutdown_at is None:
+                    response["round_trip_ms"] = (time.monotonic() - started) * 1000
+                    self._events.put_nowait(response)
+                if identifier == "boot" and not response["ok"]:
+                    return
         except (OSError, EOFError, TimeoutError, WorkerProtocolError, Full) as error:
             if shutdown_at is None:
                 if isinstance(error, TimeoutError):
@@ -202,9 +221,10 @@ class VoiceClient:
                 except Full:
                     pass
         finally:
+            stop_reader.set()
             if process is not None:
-                process.stdin.close()
-                process.stdout.close()
+                with suppress(OSError):
+                    process.stdin.close()
                 try:
                     process.wait(timeout=0.4)
                 except subprocess.TimeoutExpired:
@@ -214,4 +234,8 @@ class VoiceClient:
                     except subprocess.TimeoutExpired:
                         process.kill()
                         process.wait()
+                if reader is None:
+                    process.stdout.close()
+                else:
+                    reader.join(timeout=0.4)
             self._done.set()

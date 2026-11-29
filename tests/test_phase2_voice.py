@@ -317,6 +317,25 @@ class VoiceTransportTests(unittest.TestCase):
         self.assertTrue(boot["ok"])
         return client
 
+    def test_correlates_response_written_in_multiple_pipe_chunks(self):
+        client = self.exercise_process(
+            "import json, sys, time\n"
+            "print(json.dumps({'id': 'boot', 'ok': True, 'result': {}}), flush=True)\n"
+            "for line in sys.stdin:\n"
+            "    request = json.loads(line)\n"
+            "    response = json.dumps({'id': request['id'], 'ok': True, 'result': {}})\n"
+            "    for chunk in (response[:12], response[12:] + '\\n'):\n"
+            "        sys.stdout.write(chunk); sys.stdout.flush(); time.sleep(.01)\n"
+            "    if request['op'] == 'shutdown': break\n"
+        )
+        identifier = client.request("health")
+        response = wait_for(client, identifier)
+        self.assertEqual(response["id"], identifier)
+        self.assertTrue(response["ok"])
+        client.close()
+        client._thread.join(4)
+        self.assertTrue(client._done.is_set())
+
     def test_uncorrelated_ipc_response_is_rejected(self):
         client = self.exercise_process(
             'import sys; print(\'{"id":"boot","ok":true,"result":{}}\', flush=True); input(); '
