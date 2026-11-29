@@ -38,7 +38,7 @@ Registration belongs to **Developer Mode** by the team's role design. **Standard
 | Check | What to do | What to look for |
 | --- | --- | --- |
 | Register a consenting person | Open **Developer Mode**, dismiss **Review details** if it covers the main window, and select **Register new person**. Show exactly one unregistered face, enter a name, and confirm consent. Follow the five poses and select **Save profile**. | **Registration saved** and the name appears on a subsequent preview match. Each retained reference passed its own liveness check. |
-| Show preview and review | Switch to **Standard Mode**. Return to **Developer Mode** and open **Review details**. | The main view shows the name, last scan, and expression. The review window shows score, threshold, latest liveness sample, scan time and count, and attendance mode. **Technical details** opens the optional diagnostic views. |
+| Show preview and review | Switch to **Standard Mode**. Return to **Developer Mode** and open **Review details**. | The main view shows the name, fresh liveness preview, and expression. The review window shows score, threshold, raw liveness sample, completed-batch time and count, and attendance mode. **Technical details** opens the optional diagnostic views. |
 | Record an enrolled person | Select **Start session**. Keep one enrolled person in frame. In manual mode, use **Record attendance** after it is enabled. | **Attendance recorded** and a new entry in **Recorded this session**. Auto record typically needs a little over three seconds of continuous verification. |
 | Check duplicate prevention | Keep the same person in frame or verify them again during the same session. Then end the session, start a new one, and repeat. | The same session stays at one record. The new session gets one new record. |
 | Check rejection | Use a new test session for an unknown person, an authorized phone-screen replay, or an authorized printed photo. Leave the frame before changing inputs. | No record is expected for these cases. Treat a record for the wrong person as a failed check even if the app reports success. |
@@ -48,12 +48,17 @@ Registration belongs to **Developer Mode** by the team's role design. **Standard
 
 ## How verification works
 
-- **Preview.** AENet-Full averages the scores from valid single-face samples over about three seconds. The checkpoint threshold is `0.46483826637268066`. A mean greater than or equal to the threshold yields `spoof`; a lower mean yields `live`. A scan without valid samples yields `uncertain`. The preview is informational for Attendance.
+- **Preview.** This trial uses fixed, non-overlapping batches of exactly 45 new, completed, valid single-face inference results from one continuous subject. Only the 45th valid result publishes the batch median against the unchanged threshold `0.46483826637268066`; early stopping is disabled. Completed scores are cleared before the next batch, so individual completions do not continuously change the label. The large card result and overlay retain each completed decision for 2.5 seconds from inference completion while the next batch collects in the background. Once that deadline passes, an incomplete next batch shows Checking/Collecting frames. Fresh samples do not extend the display deadline; face loss/change, uncertain/error or stale evidence can invalidate the result earlier. The card shows the completed label and timestamp separately as Last completed while its current status shows collection progress. This history cannot authorize a newer capture. The display timer never pauses inference or extends attendance permission. An uncertain model result shows **uncertain** and resets collection. Missing/error results, camera or subject changes, and gaps beyond 0.8 seconds invalidate the batch and displayed decision. Original **Collecting frames**, **Scoring error**, live/spoof/uncertain labels remain. The face badge and card show the same result, and the centered badge uses the face-box width for names and statuses alike.
+
+  Webcam batches count valid inference completions as they arrive, not decoded camera frames or samples uniformly spread across a whole recording. The 45-result setting is an interactive trial, not an established accuracy or latency guarantee. The earlier 28–52 early-stop counts remain historical finite-video analysis.
+- **Sampling and load.** Camera preview remains independent of inference. The released-model route takes the latest frame when both detector and inference slots are free, after rendering the previous completion once. While a face is present it has no additional sampling timer, no pending backlog and no dispatch of duplicate camera frames. After two seconds of continuously valid no-face detections, the released YuNet route polls at most five times per second; camera capture and preview continue. Any detected face immediately clears idle mode, and the current frame can proceed to inference. Camera failure/restart resets idle evidence. Scheduler traces identify idle polling and the no-face duration. The GUI event loop and actual worker completion control the cadence. Scheduler events record actual dispatch gaps; diagnostics retain worker latency and GUI event-loop delay. The legacy simulated route retains its 0.4-second interval. Faster dispatch alone does not establish faster physical webcam performance or better classification accuracy.
 - **Recognition crop.** The local webcam workspace resizes the tight YuNet box for both reference and probe embeddings. Liveness and Emotion receive the original detector crop through their existing adapters. The recognition sandbox and read-only JSON gallery keep the square crop associated with their existing templates.
 - **Naming a face.** The preview and Attendance name the best-matching profile only if its cosine score reaches 0.69 (`min_score` in the [decision configuration](../configs/recognition.toml)) and beats every other profile by 0.10 (`margin`). Otherwise the result is unknown. The FAC threshold `0.4619967254593038` was chosen for comparing one pair of faces; against a whole class an unregistered person gets one chance per profile, so it alone named most unregistered people in an LFW test (see the config notes). The registration duplicate check stays on the FAC threshold alone, so a face close to an existing profile is refused as a duplicate.
-- **Registration.** A completed live preview from the current attempt enables **Capture reference**. The five requested poses cover center, slight left and right, up and down. Each selected photo must pass its own liveness check and match the requested direction on that same frame. The first accepted frontal photo supplies the neutral reference; Retry resets it. A wrong direction or unavailable landmarks keeps earlier accepted photos and asks for a fresh capture. Direction is a coarse geometry check using the five landmarks in [OpenCV’s documented order](https://docs.opencv.org/4.13.0/df/d20/classcv_1_1FaceDetectorYN.html); it supplies no calibrated rotation angle or liveness decision. An uncertain capture asks for a new photo; spoof discards the attempt and requires **Retry**. The gallery stores one averaged template per profile and rejects duplicate matches before saving.
-- **Attendance.** The candidate reuses Trang's temporal gate and the [LIV-02 same-capture contract](https://github.com/Quynh-Trang12/facial-attendance/blob/25eafa26091be2f9dcd6b17aeffb75d801448435/docs/liveness-gating.md#registration-and-attendance-flow). It requires at least five consecutive live samples over at least one second, with gaps no longer than 0.5 seconds. The accepted recognition result must come from the exact gate-passing capture, under the current attempt, action, capture and face IDs. A camera failure, missing or multiple faces, changed identity, unknown result or stale completion cannot carry over an authorization. Emotion has no role in the write decision.
-- **Options.** Automatic retry ends the spoof attempt and starts another with fresh samples. Auto record adds a minimum three-second live span measured from the first valid sample of the same continuous attempt. It uses the latest verified capture and goes through the same service pre-write checks. These are isolated test policies. The recording mode does not change the liveness model, recognition threshold, or preview scan.
+- **Registration.** A fresh single-face frame enables **Capture reference** without waiting for the median batch result. The five poses cover center, slight left and right, and gentle chin raises/lowers. Every retained photo must independently pass the unchanged liveness threshold and match its pose on the selected frame. The frontal photo supplies the neutral reference; vertical movement needs a ratio change of 0.04 from neutral rather than the earlier 0.08. These are landmark ratios, not rotation angles. Wrong pose, missing landmarks, uncertain and spoof results reject only that photo; earlier accepted references stay available for a fresh capture. The same rejected frame cannot be reclassified or reused. **Retry** explicitly discards all references and resets neutral; face loss/change and verification errors also reset the attempt. Direction uses [YuNet’s five landmarks](https://docs.opencv.org/4.13.0/df/d20/classcv_1_1FaceDetectorYN.html) and does not supply the liveness decision. The gallery stores one averaged template and rejects duplicate identities before saving.
+- **Attendance.** The candidate reuses Trang's temporal gate and the [LIV-02 same-capture contract](https://github.com/Quynh-Trang12/facial-attendance/blob/25eafa26091be2f9dcd6b17aeffb75d801448435/docs/liveness-gating.md#registration-and-attendance-flow). It requires at least five consecutive live samples over at least one second, with gaps no longer than 0.5 seconds. This gate consumes each raw prediction while the same frame also contributes to the median batch. Attendance additionally requires a fresh median live decision completed on that exact capture; a retained display label does not qualify. If both conditions pass together, no second five-frame sequence is requested. The accepted recognition result must come from the exact gate-passing capture, under the current attempt, action, capture and face IDs. A camera failure, missing or multiple faces, changed identity, unknown result or stale completion cannot carry over an authorization. Emotion has no role in the write decision.
+- **Options.** Automatic retry ends the spoof attempt and starts another with fresh samples. Auto record adds a minimum three-second live span measured from the first valid sample of the same continuous attempt. It uses the latest verified capture and goes through the same service pre-write checks. These are isolated test policies. The recording mode does not change the liveness model, recognition threshold, or preview aggregation.
+
+Registration and Attendance message areas reserve space for their current message families using native Tk wrapping at the inspector's actual width. Reservation is recalculated on resize and gallery changes, including the registered display names. Status text can wrap without moving the registration button or clipping the instructions.
 
 ## Where records are stored
 
@@ -68,6 +73,73 @@ SELECT session_id, COUNT(*) AS records
 FROM attendance
 GROUP BY session_id;
 ```
+
+## Runtime trace and diagnosis
+
+Local workspace launches record a separate SQLite runtime trace in a generated diagnostics subdirectory of [artifacts](../artifacts/), using **runtime.sqlite3**. Profile and attendance databases keep their existing schemas and data. Use `--runtime-trace-db PATH` to choose another trace file, or `--no-runtime-trace` to disable persistence. Unsupported or unrelated databases are refused rather than migrated or overwritten. **Review details → Technical details** shows the trace session ID, path, written/queued/dropped counts and writer error; privacy-safe exports include the session ID and counters, excluding the path and error text.
+
+The versioned trace schema has `trace_sessions` and `trace_events`. Sessions retain UTC start/end times, Python/package versions, source fingerprints, model release and device/precision, sampling limits and recognition settings. Events link a camera generation/sequence to its capture ID and registration attempt. They retain raw spoof scores and threshold, observational pose ratios, neutral/required pose, accepted-reference count, detection, liveness and total inference latency, whether Emotion was sampled, capture time/age, crop geometry, aggregate brightness/contrast/sharpness on a bounded 224 × 224 diagnostic crop, preview transitions, the five source capture tokens for each completed decision, and attendance state transitions. Recognition subjects use a session-specific hash, without names or stored profile IDs. The trace stores no images or embeddings. Capture attempts retain their own pose validation; observational pose is attached only when detection and scoring use the identical frame and box.
+
+A bounded background writer batches inserts; the UI does not wait for SQLite transactions. Queue saturation increments the dropped count, and write errors appear in diagnostics and stderr as `RUNTIME_TRACE_ERROR`. A shutdown flush records the session end when it succeeds. An absent end time or nonzero dropped count means the trace may be incomplete. Trace history is retained locally until the owner chooses to remove it; it is never used as verification evidence by the app.
+
+From the repository root, use the prepared Python 3.13 environment to inspect recent events. The reader opens SQLite in read-only mode and can run while the app remains open:
+
+```sh
+PYTHONPATH=src .venv/bin/python -m facial_attendance.ui.runtime_trace --limit 30
+PYTHONPATH=src .venv/bin/python -m facial_attendance.ui.runtime_trace --session SESSION_ID --sequence FRAME_SEQUENCE
+PYTHONPATH=src .venv/bin/python -m facial_attendance.ui.runtime_trace --session SESSION_ID --attempt ATTEMPT_ID
+```
+
+Use `--db PATH` for a custom trace and `--kind inference`, `--kind capture_pose` or `--kind preview` to narrow the output. On Windows, use `.venv\Scripts\python.exe` and set `PYTHONPATH=src` in the active shell. Session and attempt IDs come from the query output. To compare the model score with the registration decision for the same capture, run this SQL against the trace database, binding `:session_id` to the observed session:
+
+```sql
+SELECT i.sequence, i.score, i.threshold, i.inference_ms, i.capture_age_ms,
+       p.attempt_id, p.reason, p.pose_y, p.neutral_y, p.expected_y,
+       p.accepted_count
+FROM trace_events AS i
+JOIN trace_events AS p
+  ON p.session_id = i.session_id AND p.capture_id = i.capture_id
+WHERE i.session_id = :session_id
+  AND i.kind = 'inference'
+  AND p.kind IN ('capture_liveness', 'capture_pose')
+ORDER BY i.event_id, p.event_id;
+```
+
+A high raw score on successive fresh frames identifies continued model rejection; a fresh live median decision with an expired or mismatched capture points to presentation/context handling. A low individual score does not by itself establish a median live decision. Preview trace events retain decision-frame tokens, sample counts and median bounds; temporal-gate events retain live-streak count/duration and whether the median decision belongs to the current capture. `wrong_direction` with a live capture identifies pose validation rejection. Crop quality values support investigation but do not prove lighting or blur caused a model decision. Traces from earlier app versions cannot be reconstructed from attendance rows or aggregate performance logs.
+
+### CPU and CUDA execution
+
+CPU remains the default. Add `--liveness-device cuda` to a local workspace launch to move the released liveness model to CUDA; recognition and Emotion retain their CPU routes. Detection is selected independently with `--detector-device cpu` or `--detector-device cuda`. CUDA requests fail explicitly when unavailable. Both registration and attendance require predictions whose precision matches the selected release/runtime, preserving the same-frame checks and unchanged thresholds. FP16 is not enabled by this option.
+
+For CUDA detection, install the [optional detector requirements](../requirements-detector-cuda.txt) into the existing CUDA-enabled Python 3.13 environment, then append both options to the normal launch command:
+
+```sh
+uv pip install --python .venv/bin/python -r requirements-detector-cuda.txt
+# Append to the existing webcam launch command:
+# --detector-device cuda --liveness-device cuda
+```
+
+The detector option reuses the pinned YuNet weights through ONNX Runtime CUDA; it does not require replacing the installed CPU OpenCV package. The registration pose detector follows the same device selection in its own worker. CPU remains available without the optional packages. CUDA initialization and execution do not silently fall back to CPU. This route was executed on Linux x86_64 with CUDA 12, cuDNN 9 and an RTX 3050; native Windows CUDA detection remains unverified, and macOS has no NVIDIA CUDA route. See the [ONNX Runtime CUDA requirements](https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html) before using another CUDA runtime.
+
+The [YuNet device benchmark](../reports/sys05/2026-11-29/yunet-device-benchmark.json) records 75 frames from the 25 checksum-bound camera trials, five alternating CPU/CUDA repetitions per frame after warmup, including resize, transfers, inference, decoding and NMS. The tested detector median/p95 were 12.52/13.73 ms on CPU and 6.67/7.92 ms on CUDA. A separate replay of all 1,450 original uniform sample positions found identical integer boxes and face counts, a maximum landmark coordinate difference of 0.000183 pixels, and unchanged median-based decisions on all 25 trials at the frozen threshold. This establishes agreement on the recorded inputs, not physical webcam FPS or general spoof accuracy.
+
+To repeat the detector timing on a CUDA-capable host, use a fresh output path:
+
+```sh
+.venv/bin/python scripts/evaluation/benchmark_yunet_devices.py --output /tmp/yunet-device-benchmark.json
+```
+
+The [camera inference replay](../scripts/evaluation/benchmark_camera_inference.py) accepts `--detector-device cuda` to regenerate dense scores and original uniform-64 decisions using this backend. Its output directory must be new; source fingerprints and model/video bindings distinguish each execution.
+
+The [recorded benchmark](../reports/sys05/2026-11-29/liveness-preview-benchmark.json) measured four seeded generated RGB crops with the actual adapter, including preprocessing and transfers with [synchronized CUDA timing](https://docs.pytorch.org/docs/stable/notes/cuda.html#asynchronous-execution), after eight warmups and over 50 timed calls per device. On the tested RTX 3050 system, CPU mean/p95 were 45.18/47.91 ms and CUDA mean/p95 were 4.18/4.81 ms. Decisions agreed on these inputs; the maximum score difference was 0.000316. Enqueueing 500 trace events had a p95 of 0.0152 ms with no drops or writer error. These measurements establish neither physical webcam FPS nor spoof accuracy, and score agreement near the decision threshold remains unverified.
+
+To repeat the benchmark on a machine with CUDA, select a new output path:
+
+```sh
+.venv/bin/python scripts/benchmark_liveness_preview.py --devices cpu cuda --output /tmp/liveness-benchmark.json
+```
+
+Use `--devices cpu` for an explicit CPU-only measurement. This benchmark loads the existing checkpoint and does not train or download weights.
 
 ## Verification
 
@@ -104,3 +176,19 @@ The supplied ResNet-18 Emotion integration tests load the bundled [Emotion check
 ## Historical checkpoint comparison
 
 For the earlier two-checkpoint liveness comparison, pass `--liveness-trial-checkpoint PATH` twice with the original experiment files. Keep the Face and Emotion checkpoint options and omit the Attendance test flags. Developer Mode's **Technical details → Model details** shows the comparison scores and thresholds. The experimental scores do not authorize registration or attendance. Without `--local-workspace`, test enrollment in this comparison stays in memory for the running app.
+
+
+### Distance and lighting guidance limits
+
+Current diagnostics record source resolution, face dimensions and frame-area fraction, edge contact, and image brightness/contrast/blur and dark/bright fractions. They do not measure physical distance or ambient lux. Observed errors near 30 cm, near 65 cm and under dim illumination identify conditions needing paired, timestamped live/print/screen observations; they do not establish size or illumination rejection thresholds. The app therefore does not automatically issue closer/further/lighting instructions or convert a prediction to uncertain from uncalibrated distance or lighting cutoffs. Detection, model error, presentation state and temporal-gate evidence remain separately traceable.
+
+
+### Consecutive camera predictions
+
+The [per-trial streak analysis](../reports/sys05/2026-11-29/camera-prediction-streaks.json) counts predictions against each recording’s declared live/spoof label. It reports initial, first and longest correct runs, incorrect/unavailable runs, and strictly opposite-label runs, including frame indices and timestamps. Dense runs require consecutive decoded frames; uncertain/error/missing predictions break correct runs. Uniform-64 runs instead count consecutive selected samples across skipped camera frames. These are saved-score diagnostics, not independently verified frame-level annotations or measured webcam inference cadence. A correct whole-video median does not establish that every frame or shorter batch was correct.
+
+Reproduce the analysis from a saved output directory of the [camera replay](../scripts/evaluation/benchmark_camera_inference.py), choosing a fresh output file:
+
+```sh
+.venv/bin/python scripts/evaluation/analyze_camera_streaks.py --input /path/to/replay-output --output /tmp/camera-prediction-streaks.json
+```

@@ -23,9 +23,9 @@ Both scroll axes are retained during text replacement. A selected substring is r
 
 The GUI retains one frozen Envelope reference for the latest accepted completed worker batch. It contains no image/crop or embedding, is overwritten by the next accepted completion, and is cleared on application close. Stale/rejected completions cannot replace it. Capture retains one separate historical text snapshot. There is no unbounded history or queue.
 
-Historical diagnostics may outlive a Retry, face loss or the main result's freshness interval. This is deliberate, explicitly marked diagnostic history: it is never assigned back to the controller, adapters, presentation cache or registration eligibility. Main results still invalidate on the original rules. Paused diagnostics must not be interpreted as the current state of a different face. Liveness remains SIMULATED, identity UNVERIFIED, and genuine enrollment/attendance remain disabled with `can_save=false`.
+Historical diagnostics may outlive a Retry, face loss or the main result's freshness interval. This is deliberate, explicitly marked diagnostic history: it is never assigned back to the controller, adapters, presentation cache or registration eligibility. Main results still invalidate on the original rules. Paused diagnostics must not be interpreted as the current state of a different face. In the simulated harness, liveness remains SIMULATED, identity UNVERIFIED, and genuine enrollment/attendance remain disabled with `can_save=false`. The trained local workspace is described below.
 
-No model weights, architecture, preprocessing, thresholds, embedding generation, label mapping, dispatch/scheduling, display smoothing, 800 ms presentation freshness or 450 ms box retention policy changed.
+The original diagnostics-only extension preserved model weights, architecture, preprocessing, thresholds, embedding generation, label mapping, dispatch/scheduling, display smoothing, 800 ms presentation freshness and 450 ms box retention. Current trained-preview behavior is documented in the attendance demonstration guide.
 
 ## Export privacy boundary
 
@@ -66,3 +66,16 @@ Evidence remains ignored under `artifacts/ui03-diagnostic-controls-evidence/`. M
 5. Resume and confirm current JSON updates again. Close/reopen, then switch to Standard Mode; all diagnostic controls must disappear and safety warnings must remain.
 
 Physical acceptance remains pending owner confirmation. Existing deliberate main-display expiry under slow inference is unchanged; a paused or historical diagnostic record does not extend that deadline.
+
+## Trained local workspace diagnostics
+
+The simulated-mode restrictions above describe the original UI-03 harness. The trained local workspace uses its released liveness results and available registration/attendance services. Its review panel separates the raw latest-frame score from a fixed, non-overlapping median batch of 45 valid inferences, with early stopping disabled for the current trial. Runtime diagnostics expose the local trace session and writer health, and the privacy-safe export preserves the session ID for joining an exported snapshot to local evidence. The [attendance demonstration guide](attendance-demo.md#runtime-trace-and-diagnosis) defines the current trace schema, query commands, device selection and measured performance limits. Pausing a diagnostic view never pauses inference or grants authorization.
+
+
+### Camera quality and execution devices
+
+The trained workspace reports the mixed pipeline as CPU + CUDA when either the loaded liveness model or the selected YuNet detector uses CUDA. The detector has an independent CPU/CUDA selection; recognition and Emotion remain on CPU. The liveness device is derived from the loaded model precision rather than a generic CPU label.
+
+Each liveness inference records source-frame dimensions, face-crop dimensions, face area as a fraction of the frame, and whether the detected box touches a frame edge in the trace event’s `details_json` quality object. It also records grayscale brightness, contrast, Laplacian variance, and fractions at or below 16 and at or above 239 on a diagnostic 224 × 224 grayscale crop. These fractions describe dark and bright image regions; they do not measure ambient lux or establish an acceptable-lighting threshold. The diagnostic resize does not change the model input. Existing trace columns retain score, threshold, pose, frame token and capture ID, so quality can be joined to the exact prediction without storing images or changing the database schema.
+
+Physical camera distance cannot be recovered reliably from face-box dimensions alone. Reports of errors near 30 cm or 65 cm require timestamped observations of the actual presentation and expected label before selecting a size or lighting rejection boundary. These diagnostics do not change the trained threshold or convert predictions to uncertain automatically.

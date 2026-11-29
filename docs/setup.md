@@ -1,6 +1,6 @@
 # Setup
 
-Use Python 3.13.x and the repository root as the working directory. Install once into a project environment, then follow the [module guide](../README.md#start-here). Inference and saved inspection use CPU; liveness training/evaluation reproduction uses the [Colab notebook](../notebooks/liveness-training-and-evaluation.ipynb).
+Use Python 3.13.x and the repository root as the working directory. Install once into a project environment, then follow the [module guide](../README.md#start-here). Inference defaults to CPU, with optional CUDA devices described in the [demo guide](attendance-demo.md#cpu-and-cuda-execution); liveness training/evaluation reproduction uses the [Colab notebook](../notebooks/liveness-training-and-evaluation.ipynb).
 
 ## 1. Open a terminal and select the environment
 
