@@ -21,6 +21,33 @@ MESSAGES = {
 }
 
 
+SAVE_FAILED = "Save failed. Verify again before retrying."
+AUTO_SAVE_FAILED = "Save failed. Leave the frame, then try again."
+AUTO_RETRY = "Spoof detected. Retrying once with fresh samples."
+RETRY_STOPPED = "Verification stopped after a spoof sample."
+RETRY_LIVE = " Live preview. You can retry verification."
+AUTO_PENDING = "Waiting for a stable live match"
+FEEDBACK_MESSAGES = (
+    *MESSAGES.values(),
+    SAVE_FAILED,
+    AUTO_SAVE_FAILED,
+    AUTO_RETRY,
+    RETRY_STOPPED,
+    RETRY_STOPPED + RETRY_LIVE,
+    AUTO_PENDING,
+    *(
+        f"{status}. {receipt}"
+        for status in (MESSAGES["verification_pending"], MESSAGES["ready"], AUTO_RETRY)
+        for receipt in (
+            MESSAGES["recorded"],
+            MESSAGES["already_recorded"],
+            SAVE_FAILED,
+            AUTO_SAVE_FAILED,
+        )
+    ),
+)
+
+
 class AttendanceView:
     def __init__(
         self,
@@ -70,7 +97,7 @@ class AttendanceView:
         if not automatic_record:
             self.identity.pack(anchor="w", fill="x", pady=(3, 0))
         self._feedback_slot, self.feedback = dashboard.message_slot(
-            section, style="Card.TLabel"
+            section, style="Card.TLabel", reserve_messages=FEEDBACK_MESSAGES
         )
         self._feedback_slot.pack(anchor="w", fill="x", pady=(3, 0))
         self.history = ttk.Label(section, style="CardQuiet.TLabel")
@@ -84,13 +111,9 @@ class AttendanceView:
         state = self.service.state
         active = self.service.session_id is not None
         code = (result or state).code
-        message = (
-            "Save failed. Verify again before retrying."
-            if code == "save_failed"
-            else MESSAGES.get(code, "")
-        )
+        message = SAVE_FAILED if code == "save_failed" else MESSAGES.get(code, "")
         if code == "save_failed" and self._automatic_record:
-            message = "Save failed. Leave the frame, then try again."
+            message = AUTO_SAVE_FAILED
         automatic_retry = (
             self._retrying_after_spoof is not None
             and self._retrying_after_spoof(state.code)
@@ -102,11 +125,11 @@ class AttendanceView:
             and not automatic_retry
         )
         if automatic_retry:
-            message = "Spoof detected. Retrying once with fresh samples."
+            message = AUTO_RETRY
         elif can_retry:
-            message = "Verification stopped after a spoof sample."
+            message = RETRY_STOPPED
             if self._preview_live:
-                message += " Live preview. You can retry verification."
+                message += RETRY_LIVE
         if result is not None and code in {
             "recorded",
             "already_recorded",
@@ -115,7 +138,7 @@ class AttendanceView:
             self._last_receipt = message
         if active and code in {"verification_pending", "ready"}:
             if self._automatic_record and not automatic_retry:
-                message = self._last_receipt or "Waiting for a stable live match"
+                message = self._last_receipt or AUTO_PENDING
             elif self._last_receipt:
                 message = f"{message}. {self._last_receipt}"
         if code == "session_inactive":

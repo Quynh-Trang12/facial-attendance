@@ -354,7 +354,7 @@ class ReviewDetailsTests(unittest.TestCase):
             "liveness": {
                 "active_source": "AENet-Full preview",
                 "released_preview": {"frame_status": "spoof", "spoof_score": 0.617},
-                "last_completed_scan": {
+                "latest_preview": {
                     "decision": "live",
                     "valid_frames": 7,
                     "local_time": "14:58:55",
@@ -468,3 +468,24 @@ class PausedPipelineTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TraceExportTests(unittest.TestCase):
+    def test_snapshot_links_local_trace_without_exporting_paths_or_error_text(self):
+        data = {
+            "runtime_trace": {
+                "session_id": "a" * 32,
+                "database": "/private/user/path",
+                "written": 12,
+                "queued": 0,
+                "dropped": 1,
+                "error": "private error",
+            }
+        }
+        snapshot = privacy_safe_snapshot(
+            data, {"timestamp": STAMP, "source": "runtime"}
+        )
+        self.assertEqual(snapshot["runtime_trace"]["session_id"], "a" * 32)
+        self.assertEqual(snapshot["runtime_trace"]["dropped"], 1)
+        self.assertTrue(snapshot["runtime_trace"]["has_error"])
+        self.assertNotIn("private", json.dumps(snapshot))

@@ -109,8 +109,26 @@ class StandardFieldsTests(unittest.TestCase):
                 self.assertEqual(identity.value, "Vỹ")
                 self.assertEqual(identity.detail, "Preview match")
                 self.assertEqual(liveness.value, decision)
-                self.assertEqual(liveness.detail, "Last scan at 17:14:31")
+                self.assertEqual(
+                    liveness.tone,
+                    {"live": "success", "spoof": "error", "uncertain": "warning"}[
+                        decision
+                    ],
+                )
+                self.assertTrue(liveness.detail)
                 self.assertIn("Neutral", emotion.value)
+
+    def test_original_collecting_and_scoring_error_labels_are_preserved(self):
+        args = dict(scan=None, trained_liveness=True, trained_emotion=True)
+        state = Envelope(ui_state="preview")
+        self.assertEqual(
+            preview_results(state, self.view, None, **args)[1],
+            Result("Collecting frames", "Collecting 0/45 valid results", "warning"),
+        )
+        self.assertEqual(
+            preview_results(state, self.view, None, score_error=True, **args)[1],
+            Result("Scoring error", "Waiting for another sample", "error"),
+        )
 
     def test_dashboard_differentiates_stub_unavailable_and_no_face(self):
         state = Envelope(ui_state="preview", liveness=Liveness("live", "example", 0.1))

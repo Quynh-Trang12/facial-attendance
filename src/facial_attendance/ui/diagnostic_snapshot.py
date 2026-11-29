@@ -106,14 +106,20 @@ def privacy_safe_snapshot(data, metadata, *, paused=False):
                 "yunet (CPU)": "yunet_cpu",
                 "haar (CPU)": "haar_cpu",
                 "YuNet (AENet-Full release, CPU)": "yunet_cpu",
+                "YuNet (AENet-Full release, CUDA)": "yunet_cuda",
                 "controlled regions": "controlled_test",
                 "Controlled regions (test only)": "controlled_test",
             }.get(runtime.get("face_detector"))
             if isinstance(runtime.get("face_detector"), str)
             else None,
             "processing_device": choice(
-                runtime.get("processing_device"), ("CPU", "CUDA", "MPS")
+                runtime.get("processing_device"), ("CPU", "CUDA", "MPS", "CPU + CUDA")
             ),
+            "liveness_device": choice(runtime.get("liveness_device"), ("CPU", "CUDA")),
+            **{
+                key: choice(runtime.get(key), ("CPU", "CUDA", "MPS"))
+                for key in ("detector_device", "recognition_device", "emotion_device")
+            },
             "camera_status": choice(
                 runtime.get("camera_status"),
                 ("unavailable", "delivering frames", "opening / awaiting frame"),
@@ -191,7 +197,7 @@ def privacy_safe_snapshot(data, metadata, *, paused=False):
     )
     if liveness.get("active_source") == "AENet-Full preview":
         preview = liveness.get("released_preview") or {}
-        scan = liveness.get("last_completed_scan") or {}
+        scan = liveness.get("latest_preview") or {}
         checkpoint = liveness.get("trained_model_metadata") or {}
         if not all(
             isinstance(section, dict) for section in (preview, scan, checkpoint)
@@ -209,10 +215,27 @@ def privacy_safe_snapshot(data, metadata, *, paused=False):
             ),
             "spoof_score": number(preview.get("spoof_score")),
         }
-        report["liveness"]["last_completed_scan"] = {
+        report["liveness"]["latest_preview"] = {
             "decision": choice(scan.get("decision"), ("live", "spoof", "uncertain")),
-            "mean_spoof_score": number(scan.get("mean_spoof_score")),
+            "observed_median_spoof_score": number(
+                scan.get("observed_median_spoof_score")
+            ),
+            "minimum_final_median": number(scan.get("minimum_final_median")),
+            "maximum_final_median": number(scan.get("maximum_final_median")),
             "valid_frames": number(scan.get("valid_frames")),
+            "maximum_frames": number(liveness.get("preview_maximum_frames")),
+        }
+    trace = data.get("runtime_trace")
+    if isinstance(trace, dict):
+        session = trace.get("session_id")
+        report["runtime_trace"] = {
+            "session_id": session
+            if isinstance(session, str) and re.fullmatch(r"[0-9a-f]{32}", session)
+            else None,
+            "written": number(trace.get("written")),
+            "queued": number(trace.get("queued")),
+            "dropped": number(trace.get("dropped")),
+            "has_error": trace.get("error") is not None,
         }
     trial = liveness.get("experimental_comparison")
     if isinstance(trial, dict):

@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from .dashboard import TONES
 from .webcam_prototype import box_in_frame
 
 
@@ -38,7 +39,7 @@ def identity_label(
                 return IdentityLabel("Unknown")
         return IdentityLabel("Checking match")
     if processing or state.ui_state == "checking":
-        return IdentityLabel("Checking...")
+        return IdentityLabel("Checking…")
     result = state.recognition
     live = (
         state.ui_state == "live"
@@ -134,7 +135,9 @@ class CanvasIdentityOverlay:
         from tkinter import font
 
         self.canvas = canvas
-        self.font = font.Font(root=canvas, font="TkDefaultFont", size=12, weight="bold")
+        # Match the dashboard's font description. A named-font string ignores
+        # extra size/weight kwargs and selected a broken glyph fallback on X11.
+        self.font = font.Font(root=canvas, font=("TkDefaultFont", 12, "bold"))
         self.items = None
         self.key = None
         self._text_key = None
@@ -179,7 +182,17 @@ class CanvasIdentityOverlay:
         if bounds is None:
             self.hide()
             return
-        key = text, bounds, match_box_width
+        status = (
+            label.text
+            if not label.known and label.text in ("live", "spoof", "uncertain")
+            else None
+        )
+        color = (
+            TONES[{"live": "success", "spoof": "error", "uncertain": "warning"}[status]]
+            if status
+            else None
+        )
+        key = text, bounds, match_box_width, color
         if key == self.key:
             return
         if self.items is None:
@@ -198,14 +211,17 @@ class CanvasIdentityOverlay:
             self.items = background, foreground
         background, foreground = self.items
         self.canvas.coords(background, *bounds)
-        text_x = (bounds[0] + bounds[2]) / 2 if match_box_width else bounds[0] + 6
+        centered = match_box_width
+        text_x = (bounds[0] + bounds[2]) / 2 if centered else bounds[0] + 6
         self.canvas.coords(foreground, text_x, bounds[1] + 4)
+        self.canvas.itemconfigure(background, outline=color or "#ffce65")
+        self.canvas.itemconfigure(foreground, fill=color or "#fff6cf")
         self.canvas.itemconfigure(background, state="normal")
         self.canvas.itemconfigure(
             foreground,
             text=text,
             state="normal",
-            anchor="n" if match_box_width else "nw",
+            anchor="n" if centered else "nw",
         )
         self.canvas.tag_raise(self.TAG)
         self.key = key

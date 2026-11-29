@@ -58,6 +58,9 @@ def preview_results(
     trained_emotion,
     score_error=False,
     phase=None,
+    last_scan=None,
+    collected_frames=0,
+    batch_frames=45,
 ):
     """Map display-safe results. A scan result alone carries no identity authority."""
     phase = phase or state.ui_state
@@ -101,7 +104,12 @@ def preview_results(
     elif score_error and scan is None:
         liveness = Result("Scoring error", "Waiting for another sample", "error")
     elif scan is None:
-        liveness = Result("Collecting frames", "Waiting for the first scan", "warning")
+        detail = f"Collecting {collected_frames}/{batch_frames} valid results"
+        if last_scan is not None:
+            detail += (
+                f"\nLast completed: {last_scan.decision} at {last_scan.local_time}"
+            )
+        liveness = Result("Collecting frames", detail, "warning")
     else:
         tone = {"live": "success", "spoof": "error", "uncertain": "warning"}[
             scan.decision
@@ -314,14 +322,12 @@ class Dashboard:
             0, 0, window=self.results, anchor="nw"
         )
         self._wrapped_labels = []
+        self._message_slots = {}
         self._inspector_width = None
         self._scroll_bounds = None
         self._scrollbar_visible = False
         self._scroll_update_pending = False
         self._aqua = parent.tk.call("tk", "windowingsystem") == "aqua"
-        self._message_line_height = font.nametofont(
-            "TkDefaultFont", root=parent
-        ).metrics("linespace")
         self.results.bind("<Configure>", self._update_scroll_region)
         self._scroll_area.bind("<Configure>", self._fit_inspector)
         parent.winfo_toplevel().bind("<MouseWheel>", self._scroll_inspector, add="+")
@@ -391,7 +397,7 @@ class Dashboard:
         self._wrapped_labels.append(label)
         label.configure(wraplength=max(160, self._scroll_area.winfo_width() - 4))
 
-    def message_slot(self, parent, **label_options):
+    def message_slot(self, parent, *, reserve_messages=(), **label_options):
         from tkinter import ttk
 
         slot = ttk.Frame(parent, style="Card.TFrame")
@@ -399,12 +405,35 @@ class Dashboard:
         label = ttk.Label(slot, justify="left", **label_options)
         label.grid(row=0, column=0, sticky="new")
         self.wrap_label(label)
+        # An unmanaged label lets Tk measure wrapping with the actual theme,
+        # font and padding without changing the visible text or its variable.
+        probe = ttk.Label(
+            slot,
+            justify="left",
+            **{
+                key: value
+                for key, value in label_options.items()
+                if key not in ("text", "textvariable")
+            },
+        )
+        self._message_slots[slot] = (label, probe, 0, reserve_messages)
         return slot, label
 
     def reserve_message_lines(self, slot, lines):
-        slot.rowconfigure(
-            0, minsize=self._message_line_height * lines + 4 if lines else 0
-        )
+        label, probe, _, messages = self._message_slots[slot]
+        self._message_slots[slot] = (label, probe, lines, messages)
+        self._size_message_slot(slot)
+
+    def _size_message_slot(self, slot):
+        label, probe, lines, messages = self._message_slots[slot]
+        height = 0
+        if lines:
+            messages = messages() if callable(messages) else messages
+            probe.configure(wraplength=label.cget("wraplength"))
+            for text in ("\n" * (lines - 1), *messages):
+                probe.configure(text=text)
+                height = max(height, probe.winfo_reqheight())
+        slot.rowconfigure(0, minsize=height)
 
     def _fit_inspector(self, event):
         if event.width != self._inspector_width:
@@ -412,6 +441,8 @@ class Dashboard:
             self._scroll_area.itemconfigure(self._inspector_window, width=event.width)
             for label in self._wrapped_labels:
                 label.configure(wraplength=max(1, event.width - 4))
+            for slot in self._message_slots:
+                self._size_message_slot(slot)
         self._update_scroll_region()
 
     def _update_scroll_region(self, _event=None):
@@ -486,6 +517,9 @@ class Dashboard:
         trained_liveness,
         trained_emotion,
         score_error,
+        last_scan=None,
+        collected_frames=0,
+        batch_frames=45,
     ):
         self._preview_phase = preview_phase(
             state.ui_state, detecting, self._preview_phase
@@ -499,7 +533,11 @@ class Dashboard:
             trained_emotion=trained_emotion,
             score_error=score_error,
             phase=self._preview_phase,
+            last_scan=last_scan,
+            collected_frames=collected_frames,
+            batch_frames=batch_frames,
         )
         self.set_results(results)
         if self.attendance_view is not None:
             self.attendance_view.refresh(preview_live=results[1].value == "live")
+        return results

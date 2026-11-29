@@ -94,11 +94,11 @@ class OverlayDecisionTests(unittest.TestCase):
     def test_processing_never_carries_a_previous_name(self):
         self.assertEqual(
             self.label(Envelope(ui_state="checking"), processing=True),
-            IdentityLabel("Checking..."),
+            IdentityLabel("Checking…"),
         )
         self.assertEqual(
             self.label(Envelope(), confirmed=False, processing=True),
-            IdentityLabel("Checking..."),
+            IdentityLabel("Checking…"),
         )
 
     def test_retained_outline_cannot_receive_a_known_name(self):
@@ -227,8 +227,50 @@ class OverlayGeometryTests(unittest.TestCase):
         canvas.itemconfigure.assert_not_called()
         self.assertEqual(font.measure.call_count, calls)
         painter.hide()
-        painter.update(IdentityLabel("Checking..."), (40, 80, 140, 180), (640, 360))
+        painter.update(IdentityLabel("Checking…"), (40, 80, 140, 180), (640, 360))
         canvas.create_text.assert_not_called()
+
+    def test_checking_badge_keeps_full_word_when_the_face_box_is_narrow(self):
+        canvas = Mock()
+        font = Mock()
+        font.measure.side_effect = lambda text: len(text) * 10
+        font.metrics.return_value = 16
+        with patch("tkinter.font.Font", return_value=font):
+            painter = CanvasIdentityOverlay(canvas)
+        painter.update(
+            IdentityLabel("Checking…"),
+            (20, 80, 80, 180),
+            (640, 360),
+            show_unverified=False,
+            match_box_width=False,
+        )
+        canvas.itemconfigure.assert_called_with(
+            painter.items[1], text="Checking…", state="normal", anchor="nw"
+        )
+        canvas.coords.assert_any_call(painter.items[0], 20, 53, 122, 77)
+
+    def test_workspace_badges_keep_name_background_width_and_center(self):
+        canvas = Mock()
+        font = Mock()
+        font.measure.side_effect = len
+        font.metrics.return_value = 16
+        with patch("tkinter.font.Font", return_value=font):
+            painter = CanvasIdentityOverlay(canvas)
+        for text in ("Registered name", "live", "spoof", "uncertain", "Checking…"):
+            with self.subTest(text=text):
+                painter.update(
+                    IdentityLabel(text),
+                    (40, 80, 240, 180),
+                    (640, 360),
+                    show_unverified=False,
+                    match_box_width=True,
+                )
+                canvas.coords.assert_any_call(painter.items[0], 40, 53, 240, 77)
+                canvas.coords.assert_called_with(painter.items[1], 140, 57)
+                canvas.itemconfigure.assert_called_with(
+                    painter.items[1], text=text, state="normal", anchor="n"
+                )
+                canvas.reset_mock()
 
     def test_mode_change_redraws_the_same_name_with_or_without_suffix(self):
         canvas = Mock()
@@ -315,6 +357,83 @@ class OverlayPipelineTests(unittest.TestCase):
         app.inference.finish(evaluate_adapters(app.inference.job[1]))
         app._tick()
 
+    def test_released_overlay_uses_the_same_liveness_result_as_the_card(self):
+        from facial_attendance.ui.dashboard import Result
+
+        app = self.install()
+        app._local_workspace = True
+        app.liveness_preview = Mock()
+        app._display_regions = Mock(return_value=([CONTROLLED_BOX], (640, 360), False))
+        state = Envelope(ui_state="checking")
+        for decision in ("spoof", "uncertain", "live", "Collecting frames"):
+            with self.subTest(decision=decision):
+                app._draw_identity_overlay(
+                    state, None, self.now, liveness_result=Result(decision, "test")
+                )
+                expected = "Checking…" if decision == "Collecting frames" else decision
+                self.assertEqual(
+                    app._identity_overlay.update.call_args.args[0],
+                    IdentityLabel(expected),
+                )
+                self.assertTrue(
+                    app._identity_overlay.update.call_args.kwargs["match_box_width"]
+                )
+        app._draw_identity_overlay(
+            state, None, self.now, liveness_result=Result("Unavailable", "error")
+        )
+        app._identity_overlay.hide.assert_called()
+
+    def test_render_card_and_badge_agree_while_recognition_is_checking(self):
+        from facial_attendance.ui.dashboard import Dashboard
+        from facial_attendance.ui.liveness_preview import THRESHOLD, LivenessPreview
+
+        app = self.install()
+        app._local_workspace = True
+        app._trained_emotion_enabled = False
+        app._developer_mode = False
+        app._display_regions = Mock(return_value=([CONTROLLED_BOX], (640, 360), False))
+        app.controller.state = Envelope(ui_state="checking")
+        app.live.status = "Processing — recognition preview"
+        preview = app.liveness_preview = LivenessPreview(THRESHOLD)
+        dashboard = app._dashboard = Mock()
+        dashboard._preview_phase = "preview"
+        dashboard.attendance_view = None
+        dashboard.update_preview = lambda *args, **kwargs: Dashboard.update_preview(
+            dashboard, *args, **kwargs
+        )
+        for expected in ("spoof", "live", "uncertain", "Collecting frames"):
+            preview.clear()
+            count = (
+                0
+                if expected == "Collecting frames"
+                else 1
+                if expected == "uncertain"
+                else 45
+            )
+            for index in range(count):
+                score = (
+                    None
+                    if expected == "uncertain"
+                    else 0.8
+                    if expected == "spoof"
+                    else 0.2
+                )
+                preview.accept(
+                    (1, index),
+                    CONTROLLED_BOX,
+                    self.now - (count - 1) * 0.05 + index * 0.05,
+                    Envelope(ui_state="preview"),
+                    {"status": expected, "spoof_score": score, "threshold": THRESHOLD},
+                )
+            app._last_render = None
+            app._render()
+            card = dashboard.set_results.call_args.args[0][1]
+            self.assertEqual(card.value, expected)
+            self.assertEqual(
+                app._identity_overlay.update.call_args.args[0].text,
+                "Checking…" if expected == "Collecting frames" else expected,
+            )
+
     def test_known_label_is_replaced_with_checking_on_each_new_capture(self):
         app = self.install()
         app._tick()
@@ -324,7 +443,7 @@ class OverlayPipelineTests(unittest.TestCase):
         self.packet(2)
         app._tick()
         self.assertEqual(
-            app._identity_overlay.update.call_args.args[0], IdentityLabel("Checking...")
+            app._identity_overlay.update.call_args.args[0], IdentityLabel("Checking…")
         )
         self.assertIsNone(app.controller.state.recognition)
         self.assertFalse(app.controller.state.can_save)
@@ -370,7 +489,7 @@ class OverlayPipelineTests(unittest.TestCase):
             app._tick()
             self.assertEqual(
                 app._identity_overlay.update.call_args.args[0],
-                IdentityLabel("Checking..."),
+                IdentityLabel("Checking…"),
             )
 
     def test_retry_clears_overlay_items_and_old_capture(self):

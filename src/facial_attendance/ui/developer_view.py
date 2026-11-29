@@ -90,15 +90,25 @@ def runtime_report(app, now):
         "trained_model_metadata": None,
     }
     released = getattr(app, "released_liveness", None)
+    verification = getattr(app, "_attendance_verification", None)
+    attendance_state = verification.service.state if verification is not None else None
+    profiles = getattr(app, "_trial_profiles", None)
     if released is not None:
         sample = app.liveness_preview.current(app.live, now, app.MAX_AGE)
-        scan = app.liveness_preview.last_check
+        scan = app.liveness_preview.view(now)
         liveness.update(
             active_source="AENet-Full preview",
             trained_threshold=released.provenance["threshold"],
             trained_model_metadata=released.provenance,
             released_preview=asdict(sample) if sample is not None else None,
-            last_completed_scan=asdict(scan) if scan is not None else None,
+            latest_preview=asdict(scan) if scan is not None else None,
+            preview_maximum_frames=app.liveness_preview.MAX_FRAMES,
+            preview_collected_frames=app.liveness_preview.collected_frames,
+            pending_median_evidence=asdict(app.liveness_preview.pending_evidence)
+            if app.liveness_preview.pending_evidence is not None
+            else None,
+            preview_expiry_s=app.liveness_preview.MAX_AGE,
+            result_hold_seconds=app.liveness_preview.RESULT_HOLD_SECONDS,
         )
     if getattr(app, "_liveness_trial_worker", None) is not None:
         from ..liveness.checkpoint_trial import SCORING_METHOD
@@ -135,6 +145,7 @@ def runtime_report(app, now):
             "face_count": len(app.live.boxes),
             "detection_status": app.live.status,
             "detector_busy": app.detector.busy,
+            "detector_idle": app._detector_is_idle(now),
             "inference_busy": app.inference.busy,
         },
         "recognition": {
@@ -196,21 +207,32 @@ def runtime_report(app, now):
             "note": "Historical/display data never authorizes saving; continuity is not identity tracking.",
         },
         "authorization": {
-            "can_save": state.can_save,
-            "identity_verified": False,
-            "genuine_registration_available": False,
-            "attendance_available": False,
+            "can_save": attendance_state.can_record
+            if attendance_state is not None
+            else state.can_save,
+            "identity_verified": attendance_state.can_record
+            if attendance_state is not None
+            else False,
+            "genuine_registration_available": profiles is not None
+            and profiles.store is not None
+            and profiles.liveness_threshold is not None,
+            "attendance_available": verification is not None,
             "controlled_generated_registration": controlled,
             "liveness_is_simulated": not workspace,
             "registration_action": app.controller.action,
             "reason_blocked": (
-                "AENet-Full is used in preview. Attendance saving is disabled."
+                attendance_state.code
+                if attendance_state is not None
+                else "AENet-Full is used in preview. Attendance saving is disabled."
                 if released
                 else "Verified liveness is unavailable. Local profiles cannot authorize attendance."
                 if workspace
                 else "Liveness is simulated. Genuine enrollment and attendance saving are disabled."
             ),
         },
+        "runtime_trace": app.runtime_trace.status()
+        if getattr(app, "runtime_trace", None) is not None
+        else None,
         "measured_performance": app.metrics.peek() if app.metrics.enabled else None,
         "raw_current_sys02": raw,
     }
@@ -236,10 +258,10 @@ def review_details(report, attendance):
     elif liveness["active_source"] == "verified model unavailable":
         sample_detail = "Liveness unavailable"
 
-    scan = liveness.get("last_completed_scan")
+    scan = liveness.get("latest_preview")
     if scan is None:
         scan_detail = (
-            "Waiting for a scan"
+            "Waiting for a fresh sample"
             if liveness["active_source"] == "AENet-Full preview"
             else "Unavailable"
         )
@@ -302,7 +324,7 @@ class DeveloperDiagnostics:
             (
                 "Face match score",
                 "Latest liveness sample",
-                "Last 3-second scan",
+                "Last scan (5 samples)",
                 "Attendance",
             )
         ):

@@ -130,7 +130,7 @@ class PanelRenderTests(unittest.TestCase):
         app.registration_prompt = Mock()
         app.registration_button = Mock()
         app.liveness_preview = SimpleNamespace(
-            display_text=lambda: "Liveness · Collecting frames…"
+            display_text=lambda *args: "Liveness · Collecting frames…"
         )
         app._trial_profiles = SimpleNamespace(
             active=False,
