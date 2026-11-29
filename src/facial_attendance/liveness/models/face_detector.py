@@ -1,4 +1,4 @@
-"""Supported OpenCV-5 face localization, separate from the trained PAD model."""
+"""Pinned YuNet face localization with CPU or optional CUDA execution."""
 
 import math
 from pathlib import Path
@@ -18,7 +18,10 @@ DETECTION_MAX_SIDE = 640
 class YuNetFaceDetector:
     """Use the publisher's 0.9 score/0.3 NMS defaults; no physical-test tuning."""
 
-    def __init__(self, model=None):
+    def __init__(self, model=None, *, device="cpu"):
+        if device not in ("cpu", "cuda"):
+            raise ValueError("Detector device must be cpu or cuda")
+        self.device = device
         self.path = Path(model or DEFAULT_MODEL).resolve()
         if not self.path.is_file():
             raise FileNotFoundError(
@@ -26,9 +29,14 @@ class YuNetFaceDetector:
             )
         if file_sha256(self.path) != YUNET_SHA256:
             raise ValueError("Auxiliary face detector differs from the pinned model")
-        self.engine = cv2.FaceDetectorYN_create(
-            str(self.path), "", (320, 320), 0.9, 0.3, 5000
-        )
+        if device == "cuda":
+            from .yunet_cuda import CudaYuNetEngine
+
+            self.engine = CudaYuNetEngine(self.path)
+        else:
+            self.engine = cv2.FaceDetectorYN_create(
+                str(self.path), "", (320, 320), 0.9, 0.3, 5000
+            )
 
     def detect(self, frame, *, with_landmarks=False):
         """Return source-pixel xywh boxes, optionally paired with five landmarks."""

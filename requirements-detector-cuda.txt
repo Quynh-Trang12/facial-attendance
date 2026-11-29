@@ -1,0 +1,4 @@
+# Optional YuNet CUDA backend; install into the existing CUDA 12 / cuDNN 9 runtime.
+# CPU detection has no dependency on these packages.
+onnxruntime-gpu==1.23.2
+onnx==1.20.0
