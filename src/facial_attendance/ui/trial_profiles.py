@@ -32,6 +32,7 @@ from .webcam_prototype import (
 )
 
 REGISTRATION_PREPROCESSING = "aenet-full-yunet-bgr-rgb-bilinear224-div255-fp32-v1"
+SAVED_PROFILE_NOTICE = "Registration saved for {name}."
 REGISTRATION_POLICY = "aenet-full-per-capture-threshold-v1"
 REGISTRATION_RELEASE = {
     "model_id": MODEL_ID,
@@ -41,6 +42,18 @@ REGISTRATION_RELEASE = {
     "threshold": THRESHOLD,
     "precision": "cpu_float32",
 }
+
+
+def is_registration_release(metadata):
+    return (
+        isinstance(metadata, dict)
+        and metadata.get("precision") in ("cpu_float32", "cuda_float32")
+        and all(
+            metadata.get(key) == value
+            for key, value in REGISTRATION_RELEASE.items()
+            if key != "precision"
+        )
+    )
 
 
 @dataclass(frozen=True)
@@ -82,16 +95,16 @@ class TrialProfiles:
         store=None,
         loaded_gallery=None,
         liveness_provenance=None,
-        liveness_preview=None,
         pose_estimator=None,
+        trace=None,
     ):
         import tkinter as tk
         from tkinter import ttk
 
+        self.trace = trace
         self.session = RecognitionEvaluation()
         self.store = store
         self._liveness_provenance = liveness_provenance
-        self._liveness_preview = liveness_preview
         self.liveness_threshold = (
             liveness_provenance["threshold"] if self._has_liveness_release() else None
         )
@@ -188,7 +201,9 @@ class TrialProfiles:
         )
         self.save_button.grid(row=3, column=1, sticky="w")
         ttk.Button(
-            self.form, text="Retry" if store else "Discard photos", command=self.discard
+            self.form,
+            text="Retry" if store else "Discard photos",
+            command=self.discard,
         ).grid(row=3, column=2, sticky="w")
         ttk.Button(
             self.form,
@@ -234,10 +249,7 @@ class TrialProfiles:
         )
 
     def _has_liveness_release(self):
-        metadata = self._liveness_provenance
-        return isinstance(metadata, dict) and all(
-            metadata.get(key) == value for key, value in REGISTRATION_RELEASE.items()
-        )
+        return is_registration_release(self._liveness_provenance)
 
     def observe_liveness(self, token, request, prediction):
         # The webcam supplies the original inference request after checking its worker token.
@@ -255,11 +267,14 @@ class TrialProfiles:
             or not isinstance(prediction, dict)
             or prediction.get("source", "model") != "model"
             or any(
-                prediction.get(key) != REGISTRATION_RELEASE[key]
+                prediction.get(key) != self._liveness_provenance[key]
                 for key in ("model_id", "model_version", "threshold", "precision")
             )
         ):
-            self._abort("Liveness verification failed. Select Retry.")
+            self._abort(
+                "Liveness verification failed. Select Retry.",
+                reason="release_or_source_mismatch",
+            )
             return
 
         status = prediction.get("status")
@@ -276,7 +291,10 @@ class TrialProfiles:
         ):
             reason = "accepted_live" if status == "live" else "detected_spoof"
         else:
-            self._abort("Invalid liveness result. Select Retry.")
+            self._abort(
+                "Invalid liveness result. Select Retry.",
+                reason="invalid_liveness_prediction",
+            )
             return
 
         camera_context = request.context
@@ -335,6 +353,7 @@ class TrialProfiles:
         if self.store is not None:
             if not self._can_capture(monotonic()):
                 return
+            self._trace_event("capture_requested", "selected_frame")
             self._capture_request = self.source
             self._capture_used = True
             if self._frame_liveness is None:
@@ -356,16 +375,20 @@ class TrialProfiles:
         selected = self._capture_request
         self._capture_request = None
         if not self._has_fresh_face(monotonic()):
+            self._trace_event("capture_rejected", "expired", source=selected)
             self._show_progress(
                 "Selected photo expired. Capture a fresh frame.", feedback="retry"
             )
             return
 
         evidence = self._frame_liveness
+        self._trace_event("capture_liveness", evidence.result.status, evidence=evidence)
         if evidence.result.status == "spoof":
-            self._abort(
-                "Selected photo was flagged as spoof. Registration aborted. Select Retry.",
-                feedback="spoof",
+            # Reject this capture without deleting earlier, independently
+            # verified references. The consumed frame cannot be retried.
+            self._show_progress(
+                "Photo flagged as spoof. Use a smaller tilt and capture again. Accepted photos are kept.",
+                feedback="retry",
             )
         elif evidence.result.status == "uncertain":
             self._show_progress(
@@ -374,7 +397,10 @@ class TrialProfiles:
         elif self._is_live_for_attempt(evidence):
             self._submit_reference(selected, evidence)
         else:
-            self._abort("Reference verification failed. Select Retry.")
+            self._abort(
+                "Reference verification failed. Select Retry.",
+                reason="reference_context_mismatch",
+            )
 
     def _submit_reference(self, source, evidence=None):
         token, request, captured_at = source
@@ -430,7 +456,10 @@ class TrialProfiles:
                 if result.token != job.source:
                     return
                 if result.error is not None:
-                    self._abort("Reference inference failed. Select Retry.")
+                    self._abort(
+                        "Reference inference failed. Select Retry.",
+                        reason="reference_inference_error",
+                    )
                     return
                 if (
                     not isinstance(result.value, ReferenceResult)
@@ -442,7 +471,10 @@ class TrialProfiles:
                     not self._is_live_for_attempt(self._pending_liveness)
                     or self._pending_liveness.context != job.request.context
                 ):
-                    self._abort("Reference verification failed. Select Retry.")
+                    self._abort(
+                        "Reference verification failed. Select Retry.",
+                        reason="reference_context_mismatch",
+                    )
                     return
                 if self.session.references and not self.session.policy.accepts_cosine(
                     cosine(self.session.references[0], evaluation.vector)
@@ -453,6 +485,17 @@ class TrialProfiles:
                     return
                 expected = self.POSES[len(self.session.references)]
                 pose = result.value.pose
+                self._trace_event(
+                    "capture_pose",
+                    "missing_landmarks"
+                    if pose is None
+                    else "matched"
+                    if pose.matches(expected.direction, self._neutral_pose)
+                    else "wrong_direction",
+                    source=(job.source, job.request, 0),
+                    pose=pose,
+                    evidence=self._pending_liveness,
+                )
                 if pose is None:
                     raise ValueError(
                         f"Could not check face direction. {expected.instruction}, then capture again."
@@ -482,6 +525,13 @@ class TrialProfiles:
             else:
                 if count == 1:
                     self._neutral_pose = result.value.pose
+                self._trace_event(
+                    "capture_accepted",
+                    "live_and_pose_matched",
+                    source=(job.source, job.request, 0),
+                    pose=result.value.pose,
+                    evidence=self._pending_liveness,
+                )
                 self._accepted_liveness.append(
                     (job.request.context, self._pending_liveness)
                 )
@@ -510,8 +560,9 @@ class TrialProfiles:
                 self.status.set(str(error))
             return
         if self.store is not None:
+            self._trace_event("profile_saved", "committed")
             self.cancel()
-            self.save_notice = f"Registration saved for {name}."
+            self.save_notice = SAVED_PROFILE_NOTICE.format(name=name)
         else:
             self.name.set("")
             self.consent.set(False)
@@ -542,14 +593,22 @@ class TrialProfiles:
         self.form.grid_remove()
 
     def _restart(self, message=None):
+        self._trace_event(
+            "attempt_reset",
+            "face_lost_or_changed"
+            if message and message.startswith(("Face lost", "Face changed"))
+            else "start_over_or_cancel",
+        )
         self._clear_attempt()
         self.save_notice = None
         self._attempt_id = uuid4().hex
         self._attempt_started_at = monotonic()
+        self._trace_event("attempt_started", "new_attempt")
         self._show_progress(message)
         self._update_controls()
 
-    def _abort(self, message, *, feedback="guidance"):
+    def _abort(self, message, *, feedback="guidance", reason="verification_error"):
+        self._trace_event("attempt_aborted", reason)
         self._clear_attempt()
         self._show_progress(message, feedback=feedback)
         self._update_controls()
@@ -577,6 +636,35 @@ class TrialProfiles:
             pose, count, len(self.POSES), self._guidance_feedback
         )
 
+    def _trace_event(self, kind, reason, *, source=None, pose=None, evidence=None):
+        trace = getattr(self, "trace", None)
+        if trace is None:
+            return
+        source = source or self._capture_request or self.source
+        neutral = self._neutral_pose
+        count = len(self.session.references)
+        expected = self.POSES[
+            min(count - 1 if kind == "capture_accepted" else count, len(self.POSES) - 1)
+        ].direction
+        result = evidence.result if evidence is not None else None
+        trace.record(
+            kind,
+            token=source[0] if source else None,
+            capture_id=source[1].context.capture_id if source else None,
+            attempt_id=self._attempt_id,
+            accepted_count=count,
+            reason=reason,
+            status=result.status if result else None,
+            score=result.p_spoof if result else None,
+            threshold=self.liveness_threshold,
+            pose_x=pose.horizontal if pose else None,
+            pose_y=pose.vertical if pose else None,
+            neutral_x=neutral.horizontal if neutral else None,
+            neutral_y=neutral.vertical if neutral else None,
+            expected_x=expected[0] if expected else 0,
+            expected_y=expected[1] if expected else 0,
+        )
+
     def _show_progress(self, message=None, *, feedback="guidance"):
         self._guidance_feedback = feedback
         count = len(self.session.references)
@@ -584,7 +672,7 @@ class TrialProfiles:
             if not self.session.consent:
                 message = "Confirm consent before capturing photos."
             elif count < len(self.POSES):
-                message = f"{self.POSES[count].instruction}. Wait for a live 3-second scan, then select Capture reference."
+                message = f"{self.POSES[count].instruction}. Keep your eyes visible and select Capture reference."
             else:
                 message = "Registration ready. Select Save profile."
         self.status.set(f"{count}/{len(self.POSES)} · {message}")
@@ -650,23 +738,6 @@ class TrialProfiles:
             and 0 <= result.p_spoof < self.liveness_threshold
         )
 
-    def _has_live_scan(self, now):
-        preview = self._liveness_preview
-        if (
-            preview is None
-            or preview.last_check is None
-            or preview.last_check_window is None
-        ):
-            return False
-        started_at, completed_at = preview.last_check_window
-        return (
-            preview.last_check.decision == "live"
-            and started_at >= self._attempt_started_at
-            and 0
-            <= now - completed_at
-            <= preview.SCAN_SECONDS + self.session.MAX_SAMPLE_AGE
-        )
-
     def _can_capture(self, now):
         return (
             self.active
@@ -676,7 +747,6 @@ class TrialProfiles:
             and not self._capture_used
             and self._capture_request is None
             and self._has_fresh_face(now)
-            and self._has_live_scan(now)
             and len(self.session.references) < len(self.POSES)
         )
 

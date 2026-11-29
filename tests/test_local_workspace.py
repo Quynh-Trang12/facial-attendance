@@ -172,9 +172,6 @@ class GuidedRegistrationTests(unittest.TestCase):
         self.now = 10.0
         self.sequence = 0
         self.inference = FakeInference()
-        self.preview = SimpleNamespace(
-            last_check=None, last_check_window=None, SCAN_SECONDS=3.0
-        )
         poses = (
             FacePose(0, 0.50),
             FacePose(0.20, 0.50),
@@ -202,7 +199,6 @@ class GuidedRegistrationTests(unittest.TestCase):
                 Mock(),
                 store=self.store,
                 liveness_provenance=dict(REGISTRATION_RELEASE),
-                liveness_preview=self.preview,
                 pose_estimator=self.pose_estimator,
             )
         self.profiles.show()
@@ -210,19 +206,36 @@ class GuidedRegistrationTests(unittest.TestCase):
         self.profiles.change_consent()
         self.profiles.name.set("Vy")
 
-    def observe(
-        self, score, *, uncertain=False, respond=True, readiness=True, **metadata
-    ):
-        if (
-            readiness
-            and self.profiles._attempt_id is not None
-            and self.profiles._last_face is None
-        ):
-            self.now = max(self.now, self.profiles._attempt_started_at + 3.0)
+    def test_cuda_release_requires_matching_prediction_precision(self):
+        self.profiles._liveness_provenance = {
+            **REGISTRATION_RELEASE,
+            "precision": "cuda_float32",
+        }
+        self.assertTrue(self.profiles._has_liveness_release())
+        self.observe(0.1, precision="cuda_float32")
+        self.profiles.capture()
+        self.profiles.poll()
+        self.assertEqual(len(self.profiles.session.references), 1)
+        self.observe(0.1, precision="cpu_float32")
+        self.assertIsNone(self.profiles._attempt_id)
+
+    def test_trace_records_rejection_without_losing_prior_references(self):
+        self.profiles.trace = Mock()
+        self.capture(0.1)
+        self.capture(0.8)
+        events = self.profiles.trace.record.call_args_list
+        self.assertTrue(any(call.args[0] == "capture_accepted" for call in events))
+        rejected = [
+            call.kwargs
+            for call in events
+            if call.args[0] == "capture_liveness" and call.kwargs["status"] == "spoof"
+        ]
+        self.assertEqual(rejected[0]["accepted_count"], 1)
+        self.assertEqual(rejected[0]["score"], 0.8)
+        self.assertEqual(len(self.profiles.session.references), 1)
+
+    def observe(self, score, *, uncertain=False, respond=True, **metadata):
         self.now += 0.4
-        if readiness:
-            self.preview.last_check = SimpleNamespace(decision="live")
-            self.preview.last_check_window = (self.now - 3.0, self.now)
         self.sequence += 1
         token = (1, self.sequence)
         frame = np.full((240, 320, 3), self.sequence, np.uint8)
@@ -334,7 +347,7 @@ class GuidedRegistrationTests(unittest.TestCase):
         self.capture(0.2)
         self.assertEqual(self.profiles.guidance().captured, 2)
 
-    def test_wrong_first_pose_does_not_calibrate_and_spoof_aborts_before_pose_check(
+    def test_wrong_first_pose_does_not_calibrate_and_spoof_skips_pose_check(
         self,
     ):
         self.pose_estimator.side_effect = [FacePose(0.20, 0.50), FacePose(0, 0.62)]
@@ -346,9 +359,9 @@ class GuidedRegistrationTests(unittest.TestCase):
 
         self.capture(0.8)
         self.assertEqual(self.pose_estimator.call_count, 2)
-        self.assertEqual(self.profiles.guidance().feedback, "spoof")
-        self.assertEqual(self.profiles.guidance().captured, 0)
-        self.assertIsNone(self.profiles._neutral_pose)
+        self.assertEqual(self.profiles.guidance().feedback, "retry")
+        self.assertEqual(self.profiles.guidance().captured, 1)
+        self.assertEqual(self.profiles._neutral_pose, FacePose(0, 0.62))
 
     def test_expired_pose_result_cannot_calibrate_or_accept_a_reference(self):
         self.observe(0.2)
@@ -381,46 +394,48 @@ class GuidedRegistrationTests(unittest.TestCase):
         self.assertEqual(self.profiles.guidance().captured, 1)
         self.assertEqual(self.profiles._neutral_pose, FacePose(0, 0.50))
 
-    def test_spoof_as_first_or_fifth_sample_aborts_and_discards_all_references(self):
-        for accepted in (0, 4):
+    def test_selected_spoof_preserves_every_completed_pose_but_never_counts(self):
+        for accepted in range(5):
             with self.subTest(accepted=accepted):
                 for _ in range(accepted):
                     self.capture(0.2)
-                aborted = self.profiles._attempt_id
+                attempt = self.profiles._attempt_id
+                references = tuple(self.profiles.session.references)
+                evidence = tuple(self.profiles._accepted_liveness)
+                neutral = self.profiles._neutral_pose
+                calls = self.pose_estimator.call_count
                 self.capture(0.8)
-                self.assertFalse(self.profiles.session.references)
-                self.assertTrue(
-                    self.profiles.status.get().startswith(
-                        "0/5 · Selected photo was flagged as spoof. Registration aborted."
-                    )
-                )
-                self.profiles.save_button.configure.assert_called_with(state="disabled")
+                self.assertEqual(tuple(self.profiles.session.references), references)
+                self.assertEqual(tuple(self.profiles._accepted_liveness), evidence)
+                self.assertEqual(self.profiles._neutral_pose, neutral)
+                self.assertEqual(self.profiles._attempt_id, attempt)
+                self.assertEqual(self.pose_estimator.call_count, calls)
+                self.assertIn("Photo flagged as spoof", self.profiles.status.get())
+                self.assertEqual(self.profiles.guidance().feedback, "retry")
+                self.assertFalse(self.profiles._can_capture(self.now))
                 self.assert_no_saved_profile()
+                self.profiles.capture()
+                self.profiles.poll()
+                self.assertEqual(tuple(self.profiles.session.references), references)
                 self.capture(0.2)
-                self.assertFalse(self.profiles.session.references)
-                self.profiles.discard()
-                self.assertNotEqual(self.profiles._attempt_id, aborted)
-                self.capture(0.2)
-                self.assertEqual(len(self.profiles.session.references), 1)
+                self.assertEqual(len(self.profiles.session.references), accepted + 1)
                 self.profiles.discard()
 
-    def test_capture_requires_fresh_live_scan_from_current_attempt(self):
-        self.observe(0.2, readiness=False)
-        self.profiles.capture()
-        self.assertIsNone(self.profiles._capture_request)
-        self.assertFalse(self.profiles.worker.busy)
-        self.preview.last_check = SimpleNamespace(decision="live")
-        self.preview.last_check_window = (self.now - 3.0, self.now)
-        self.assertFalse(self.profiles._can_capture(self.now))
-        for _ in range(8):
-            self.observe(0.2, readiness=False)
-        self.preview.last_check_window = (self.now - 3.0, self.now)
-        self.preview.last_check = SimpleNamespace(decision="spoof")
-        self.assertFalse(self.profiles._can_capture(self.now))
-        self.preview.last_check = SimpleNamespace(decision="live")
+    def test_fresh_capture_can_start_without_a_preview_scan_but_waits_for_its_own_score(
+        self,
+    ):
+        token, request, prediction = self.observe(0.2, respond=False)
+        self.assertLess(self.now - self.profiles._attempt_started_at, 3.0)
         self.assertTrue(self.profiles._can_capture(self.now))
-        self.profiles.discard()
-        self.observe(0.2, readiness=False)
+        self.profiles.capture()
+        self.assertIs(self.profiles._capture_request, self.profiles.source)
+        self.assertFalse(self.profiles.worker.busy)
+        self.assertFalse(self.profiles.session.references)
+        self.profiles.observe_liveness(token, request, prediction)
+        self.assertTrue(self.profiles.worker.busy)
+        self.profiles.poll()
+        self.assertEqual(self.profiles.guidance().captured, 1)
+        self.assertIsNotNone(self.profiles._neutral_pose)
         self.assertFalse(self.profiles._can_capture(self.now))
 
     def test_spoof_before_capture_or_during_another_photos_embedding_preserves_attempt(
@@ -451,35 +466,38 @@ class GuidedRegistrationTests(unittest.TestCase):
         self.assertFalse(self.profiles.worker.busy)
         self.assertFalse(self.profiles.session.references)
 
-    def test_selected_spoof_aborts_pending_capture_and_stale_live_cannot_restore_it(
-        self,
-    ):
+    def test_selected_spoof_cannot_be_overwritten_by_a_late_live_result(self):
         old = self.observe(0.8, respond=False)
+        attempt = self.profiles._attempt_id
         self.profiles.capture()
         self.assertIn("Checking liveness", self.profiles.status.get())
-        self.assertFalse(self.profiles.worker.busy)
         self.profiles.observe_liveness(*old)
-        self.assertIsNone(self.profiles._attempt_id)
+        self.assertEqual(self.profiles._attempt_id, attempt)
         guidance = self.profiles.guidance()
         self.assertEqual(
-            (guidance.feedback, guidance.captured, guidance.pose), ("spoof", 0, None)
+            (guidance.feedback, guidance.captured, guidance.pose),
+            ("retry", 0, TrialProfiles.POSES[0]),
         )
-        self.profiles.change_consent()
-        self.assertIsNone(self.profiles._attempt_id)
+        token, request, prediction = old
+        self.profiles.observe_liveness(
+            token,
+            request,
+            {
+                **prediction,
+                "status": "live",
+                "spoof_score": 0.2,
+                "allow_attendance": True,
+            },
+        )
+        self.profiles.capture()
         self.profiles.poll()
-        self.profiles.observe_liveness(*old)
-        self.assertTrue(
-            self.profiles.status.get().startswith(
-                "0/5 · Selected photo was flagged as spoof. Registration aborted."
-            )
-        )
-        self.profiles.discard()
-        self.assertEqual(self.profiles.guidance().pose, TrialProfiles.POSES[0])
-        self.assertEqual(self.profiles.guidance().feedback, "guidance")
-        self.profiles.observe_liveness(*old)
+        self.assertFalse(self.profiles.worker.busy)
         self.assert_no_saved_profile()
-        self.assertFalse(self.profiles.session.references)
+        self.assertIn("Photo flagged as spoof", self.profiles.status.get())
+        self.capture(0.2)
+        self.assertEqual(self.profiles.guidance().captured, 1)
         self.profiles.cancel()
+        self.profiles.observe_liveness(*old)
         self.assertIsNone(self.profiles.guidance())
 
     def test_uncertain_requires_fresh_capture_preserving_live_references(self):
@@ -588,9 +606,7 @@ class GuidedRegistrationTests(unittest.TestCase):
     def test_threshold_equality_is_spoof(self):
         self.capture(THRESHOLD)
         self.assertTrue(
-            self.profiles.status.get().startswith(
-                "0/5 · Selected photo was flagged as spoof. Registration aborted."
-            )
+            self.profiles.status.get().startswith("0/5 · Photo flagged as spoof.")
         )
         self.assert_no_saved_profile()
 

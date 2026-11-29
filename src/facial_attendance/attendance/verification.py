@@ -7,7 +7,11 @@ from uuid import uuid4
 
 from ..liveness.inference.temporal_liveness import TemporalLivenessGate
 from ..ui.emotion_presentation import geometry
-from ..ui.trial_profiles import REGISTRATION_PREPROCESSING, REGISTRATION_RELEASE
+from ..ui.trial_profiles import (
+    REGISTRATION_PREPROCESSING,
+    REGISTRATION_RELEASE,
+    is_registration_release,
+)
 from ..ui.webcam_prototype import (
     CONTRACT_VERSION,
     Completion,
@@ -21,7 +25,7 @@ from ..ui.webcam_prototype import (
 )
 from .service import AttendanceService, VerificationPolicy
 
-DECISION_POLICY = "aenet-full-5-live-1s-gap-0.5s-attendance-candidate-v1"
+DECISION_POLICY = "aenet-full-median45-fixed-5-live-1s-gap-0.5s-attendance-candidate-v2"
 AUTO_RECORD_SECONDS = 3.0
 
 
@@ -33,7 +37,7 @@ class _Capture:
 
 
 class AttendanceVerification:
-    """Consume fresh, original-context results on the Tk thread. Never use preview summaries."""
+    """Consume fresh, original-context results on the Tk thread. A current median decision is necessary but never sufficient."""
 
     def __init__(
         self,
@@ -47,10 +51,9 @@ class AttendanceVerification:
         automatic_record=False,
         clock=monotonic,
     ):
-        if any(
-            release.get(key) != value for key, value in REGISTRATION_RELEASE.items()
-        ):
+        if not is_registration_release(release):
             raise ValueError("The candidate requires the pinned AENet-Full release.")
+        self._release = dict(release)
         self._policy = VerificationPolicy(
             release["model_version"],
             REGISTRATION_PREPROCESSING,
@@ -110,6 +113,19 @@ class AttendanceVerification:
         self._clear_attempt()
         self.service.invalidate_capture(code)
 
+    def temporal_evidence(self):
+        """Scalar diagnostics for the current raw-frame streak, never permission."""
+        gate = self._gate
+        return {
+            "consecutive_live_frames": gate.count,
+            "live_seconds": 0.0
+            if gate.started is None
+            else gate.last_time - gate.started,
+            "minimum_live_frames": gate.config.minimum_live_frames,
+            "minimum_live_seconds": gate.config.minimum_live_seconds,
+            "maximum_gap_seconds": gate.config.maximum_gap_seconds,
+        }
+
     def pending_capture(self):
         """A newer capture supersedes permission, while keeping the live streak."""
         self._expected = None
@@ -165,7 +181,9 @@ class AttendanceVerification:
 
         self._expected = _Capture(token, request, captured_at)
 
-    def accept(self, token, request, results, prediction, *, error=None):
+    def accept(
+        self, token, request, results, prediction, *, error=None, median_live=False
+    ):
         """Join the liveness prediction and recognition from this one worker capture."""
         self.sync_session()
         expected = self._expected
@@ -205,7 +223,7 @@ class AttendanceVerification:
         gated = self._gate.observe(
             prediction, stream_id=self._attempt_id, timestamp=expected.captured_at
         )
-        if not gated["allow_attendance"]:
+        if not gated["allow_attendance"] or median_live is not True:
             self.service.invalidate_capture("verification_pending")
             return False
 
@@ -282,13 +300,12 @@ class AttendanceVerification:
             )
         )
 
-    @staticmethod
-    def _valid_prediction(result):
+    def _valid_prediction(self, result):
         if (
             not isinstance(result, dict)
             or result.get("source", "model") != "model"
             or any(
-                result.get(key) != REGISTRATION_RELEASE[key]
+                result.get(key) != self._release[key]
                 for key in ("model_id", "model_version", "threshold", "precision")
             )
         ):

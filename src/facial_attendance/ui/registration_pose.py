@@ -27,7 +27,9 @@ class FacePose:
         if dx:
             # Source x is reversed on the mirrored preview; screen left is source right.
             return -dx * horizontal >= 0.12 and abs(vertical) <= 0.14
-        return dy * vertical >= 0.08 and abs(horizontal) <= 0.16
+        # Pitch moves the mouth as well as the nose. Requiring a large ratio
+        # change forces exaggerated tilts; accept a small change from neutral.
+        return dy * vertical >= 0.04 and abs(horizontal) <= 0.16
 
 
 def measure_pose(landmarks):
@@ -63,8 +65,9 @@ def measure_pose(landmarks):
 
 
 class RegistrationPoseEstimator:
-    def __init__(self, detector_path):
+    def __init__(self, detector_path, *, device="cpu"):
         self.detector_path = detector_path
+        self.device = device
         self.detector = None
 
     def __call__(self, request):
@@ -76,9 +79,11 @@ class RegistrationPoseEstimator:
         # reference; neither Tk startup nor CLI help needs the pose runtime.
         try:
             if self.detector is None:
-                self.detector = YuNetFaceDetector(self.detector_path)
+                self.detector = YuNetFaceDetector(
+                    self.detector_path, device=self.device
+                )
             faces = self.detector.detect(request.frame, with_landmarks=True)
-        except (OSError, ValueError, cv2.error):
+        except (OSError, RuntimeError, ValueError, cv2.error):
             return None
         if len(faces) != 1:
             return None

@@ -2,9 +2,12 @@
 
 import argparse
 import json
+import platform
 from contextlib import suppress
 from dataclasses import asdict, replace
 from functools import partial
+from hashlib import sha256
+from importlib.metadata import version
 from pathlib import Path
 from time import monotonic
 
@@ -26,6 +29,7 @@ from .live_preview import (
 from .webcam_prototype import (
     SCENARIOS,
     PrototypeController,
+    Recognition,
     StubAdapters,
     frame_size,
     run_stubs,
@@ -35,6 +39,22 @@ AUTOMATIC = "Automatic detection"
 MANUAL = "Manual selection"
 LOCAL_ARTIFACTS = Path(__file__).resolve().parents[3] / "artifacts"
 LOCAL_LIVENESS_CHECKPOINT = LOCAL_ARTIFACTS / "models/liveness/liveness-inference.pt"
+
+
+REGISTRATION_MESSAGES = {
+    "options_only": "Unknown? Registration options open the form only. Genuine saving is disabled.",
+    "unknown": "Unknown — Register a new person. Genuine enrollment requires trained liveness.",
+    "disabled": "Genuine registration and attendance remain disabled.",
+    "standard": "Unknown person? Open registration options. Saving remains disabled.",
+    "steps": "Follow the five capture steps below the camera.",
+    "requires_model": "Local registration requires the AENet-Full checkpoint.",
+    "unavailable": "Registration unavailable.",
+    "matched": "Face matches the saved profile “{name}”. Show a new person to register.",
+    "waiting": "Waiting for one unregistered face. Ask the new person to face the camera.",
+    "new": "New face detected. You can start registration.",
+    "start": "Select Register new person to start.",
+    "photos": "Capture reference photos to create a named test profile for this session.",
+}
 
 
 def fixed_result_label(parent, height, **options):
@@ -142,6 +162,9 @@ class WebcamApp:
             results, width=45, height=14, wrap="word", state="disabled"
         )
         self.payload.pack(fill="both", expand=True)
+        slot = getattr(self, "_registration_prompt_slot", None)
+        if slot is not None:
+            self._dashboard.reserve_message_lines(slot, 3)
         self._render()
         self._timer = root.after(0, self._tick)
 
@@ -439,8 +462,10 @@ class LiveWebcamApp:
     """Default automatic attendance preview. All methods execute on the Tk thread."""
 
     ANALYSIS_INTERVAL = (
-        0.4  # Minimum spacing between analysis samples, not preview FPS.
+        0.4  # Legacy/stub path only; released inference follows worker readiness.
     )
+    NO_FACE_IDLE_SECONDS = 2.0
+    IDLE_DETECTION_INTERVAL = 0.2
     MAX_AGE = 1.0
     STANDARD_CONTROLS_SPACE = 44
     STANDARD_CONTROLS_GAP = 10
@@ -462,6 +487,8 @@ class LiveWebcamApp:
         released_liveness=None,
         attendance=None,
         attendance_verification=None,
+        runtime_trace=None,
+        runtime_trace_path=None,
     ):
         import tkinter as tk
         from tkinter import ttk
@@ -471,6 +498,8 @@ class LiveWebcamApp:
         self._developer_mode = False
         self._source_name = source_name
         self._runtime_info = dict(runtime_info or {})
+        self.runtime_trace = runtime_trace
+        self._print_diagnostics = diagnostics
         self._completed_diagnostic = (
             None  # One frozen historical envelope, never authorization.
         )
@@ -529,7 +558,9 @@ class LiveWebcamApp:
         )
         self._presentation_request = None
         self._registration_requested = False
-        self.metrics = Diagnostics(diagnostics)
+        self.metrics = Diagnostics(
+            diagnostics or runtime_trace is not None or runtime_trace_path is not None
+        )
         # Informational Emotion history has no identity/liveness authority.
         from .emotion_presentation import EmotionPresentation
 
@@ -575,6 +606,7 @@ class LiveWebcamApp:
         self._generation = 0
         self._drawn_sequence = None
         self._next_detection = 0
+        self._no_face_since = None
         self._detection_frame = None
         self._detector_failed = False
         self._opened_at = monotonic()
@@ -799,7 +831,9 @@ class LiveWebcamApp:
                     profile_controls,
                     textvariable=self.registration_prompt,
                     style="CardQuiet.TLabel",
+                    reserve_messages=self._registration_messages,
                 )
+                self._registration_prompt_slot = prompt_slot
                 self._dashboard.reserve_message_lines(prompt_slot, 3)
                 prompt_slot.pack(fill="x")
             else:
@@ -821,7 +855,8 @@ class LiveWebcamApp:
                 from .registration_pose import RegistrationPoseEstimator
 
                 pose_estimator = RegistrationPoseEstimator(
-                    released_liveness.detector.path
+                    released_liveness.detector.path,
+                    device=released_liveness.detector.device,
                 )
             self._trial_profiles = TrialProfiles(
                 panel,
@@ -834,8 +869,8 @@ class LiveWebcamApp:
                     if released_liveness is not None
                     else None
                 ),
-                liveness_preview=self.liveness_preview,
                 pose_estimator=pose_estimator,
+                trace=runtime_trace,
             )
             if self._local_workspace:
                 from .registration_overlay import RegistrationOverlay
@@ -918,6 +953,93 @@ class LiveWebcamApp:
         # is now read-only inside the independent diagnostics window.
         self.emotion_display_info = tk.StringVar()
         self._debug_visible = False
+        if runtime_trace_path is not None:
+            from .runtime_trace import RuntimeTrace
+
+            self.runtime_trace = RuntimeTrace(
+                runtime_trace_path,
+                {
+                    **self._runtime_info,
+                    "analysis_interval_s": None
+                    if released_liveness
+                    else self.ANALYSIS_INTERVAL,
+                    "no_face_idle_seconds": self.NO_FACE_IDLE_SECONDS,
+                    "idle_detection_interval_s": self.IDLE_DETECTION_INTERVAL,
+                    "analysis_dispatch": "workers_ready_with_no_face_idle"
+                    if released_liveness
+                    else "fixed_interval",
+                    "preview_aggregation": "median45-fixed-batch-v1"
+                    if self.liveness_preview
+                    else None,
+                    "preview_result_hold_s": self.liveness_preview.RESULT_HOLD_SECONDS
+                    if self.liveness_preview
+                    else None,
+                    "preview_maximum_frames": self.liveness_preview.MAX_FRAMES
+                    if self.liveness_preview
+                    else None,
+                    "max_capture_age_s": self.MAX_AGE,
+                    "python": platform.python_version(),
+                    "packages": {
+                        name: version(name)
+                        for name in (
+                            (
+                                "torch",
+                                "numpy",
+                                "opencv-python",
+                                "onnx",
+                                "onnxruntime-gpu",
+                            )
+                            if getattr(
+                                getattr(released_liveness, "detector", None),
+                                "device",
+                                "cpu",
+                            )
+                            == "cuda"
+                            else ("torch", "numpy", "opencv-python")
+                        )
+                    },
+                    "source_sha256": {
+                        path.name: sha256(path.read_bytes()).hexdigest()
+                        for path in Path(__file__).parent.glob("*.py")
+                    },
+                    "liveness_policy_sha256": {
+                        name: sha256(
+                            (Path(__file__).parents[1] / name).read_bytes()
+                        ).hexdigest()
+                        for name in (
+                            "liveness/inference/median_evidence.py",
+                            "liveness/inference/temporal_liveness.py",
+                            "attendance/verification.py",
+                        )
+                    },
+                    "liveness": released_liveness.provenance
+                    if released_liveness
+                    else None,
+                    "recognition": getattr(
+                        getattr(self.adapters, "face_inference", None),
+                        "provenance",
+                        None,
+                    ),
+                    "recognition_min_score": getattr(
+                        getattr(self.adapters, "matcher", None), "min_score", None
+                    ),
+                    "recognition_margin": getattr(
+                        getattr(self.adapters, "matcher", None), "margin", None
+                    ),
+                },
+                protected_paths=[
+                    path
+                    for path in (
+                        local_profile_store.path
+                        if local_profile_store is not None
+                        else None,
+                        attendance._store.path if attendance is not None else None,
+                    )
+                    if path is not None
+                ],
+            )
+            if self._trial_profiles is not None:
+                self._trial_profiles.trace = self.runtime_trace
         self._render()
         self._timer = root.after(0, self._tick)
 
@@ -1069,6 +1191,7 @@ class LiveWebcamApp:
         self._drawn_sequence = None
         self._sampled_sequence = 0
         self._next_detection = 0
+        self._no_face_since = None
         self._detector_failed = False
         self.photo = None
         self._preview_item = None
@@ -1081,6 +1204,14 @@ class LiveWebcamApp:
 
             self._dashboard.set_camera(camera_status(False, False))
         self._render()
+
+    def _detector_is_idle(self, now):
+        since = getattr(self, "_no_face_since", None)
+        return (
+            getattr(self, "liveness_preview", None) is not None
+            and since is not None
+            and now - since >= self.NO_FACE_IDLE_SECONDS
+        )
 
     def _tick(self):
         if self._closed:
@@ -1105,6 +1236,8 @@ class LiveWebcamApp:
             and packet.error is None
             and now - packet.captured_at <= self.MAX_AGE
         )
+        if not usable:
+            self._no_face_since = None
         if usable:
             new_frame = packet.sequence != self._drawn_sequence
             if new_frame:
@@ -1202,6 +1335,8 @@ class LiveWebcamApp:
         # Free a finished adapter slot before dispatching the next eligible
         # detection. The original token/context still governs acceptance.
         completed = self.inference.take()
+        if completed is not None:
+            self._trace_completion(completed, usable, accept_time)
         if completed is not None and usable:
             prediction = None
             if liveness_preview is not None and completed.error is None:
@@ -1223,17 +1358,6 @@ class LiveWebcamApp:
                     self.controller.state, utc_timestamp()
                 )
             presentation = getattr(self, "presentation", None)
-            if attendance_current:
-                if completed.error is None and self.live.token is None:
-                    attendance_verification.invalidate("invalid_verification")
-                else:
-                    attendance_verified = attendance_verification.accept(
-                        completed.token,
-                        source[1],
-                        completed.value,
-                        prediction,
-                        error=completed.error,
-                    )
             if (
                 liveness_preview is not None
                 and source is not None
@@ -1248,6 +1372,7 @@ class LiveWebcamApp:
                     source[2],
                     self.controller.state,
                     prediction,
+                    completed_at=accept_time,
                 )
                 if profiles is not None:
                     profiles.observe_liveness(completed.token, source[1], prediction)
@@ -1256,6 +1381,41 @@ class LiveWebcamApp:
                     ) and self._can_start_local_registration(accept_time):
                         self._registration_requested = False
                         profiles.show()
+            if attendance_current:
+                if completed.error is None and self.live.token is None:
+                    attendance_verification.invalidate("invalid_verification")
+                else:
+                    median_live = (
+                        completed.error is None
+                        and liveness_preview is not None
+                        and liveness_preview.live_decision_for(
+                            completed.token, now=accept_time
+                        )
+                        is True
+                    )
+                    attendance_verified = attendance_verification.accept(
+                        completed.token,
+                        source[1],
+                        completed.value,
+                        prediction,
+                        error=completed.error,
+                        median_live=median_live,
+                    )
+                    trace = getattr(self, "runtime_trace", None)
+                    if trace is not None:
+                        trace.record(
+                            "temporal_gate",
+                            token=completed.token,
+                            capture_id=source[1].context.capture_id,
+                            attendance_session_id=attendance_verification.service.session_id,
+                            status="accepted" if attendance_verified else "pending",
+                            details_json=json.dumps(
+                                {
+                                    **attendance_verification.temporal_evidence(),
+                                    "median_live_current": median_live,
+                                }
+                            ),
+                        )
             if applied and source is not None and presentation is not None:
                 token, request, captured_at, _ = source
                 if token == completed.token:
@@ -1301,7 +1461,32 @@ class LiveWebcamApp:
                 metrics.count("detection_discarded")
             if usable:
                 current_detection = detected.token == self.live.token
+                detection_captured_at = self.live.sample_time
                 request = self.live.detected(detected, self._detection_frame)
+                if current_detection:
+                    if (
+                        detected.error is None
+                        and self.controller.state.ui_state == "no_face"
+                    ):
+                        if getattr(self, "_no_face_since", None) is None:
+                            self._no_face_since = accept_time
+                    else:
+                        self._no_face_since = None
+                trace = getattr(self, "runtime_trace", None)
+                if trace is not None:
+                    trace.record(
+                        "detection",
+                        token=detected.token,
+                        status=self.controller.state.ui_state,
+                        reason="current" if current_detection else "superseded",
+                        face_count=len(self.live.boxes),
+                        inference_ms=detected.duration * 1000,
+                        captured_monotonic_s=detection_captured_at,
+                        capture_age_ms=(accept_time - detection_captured_at) * 1000
+                        if detection_captured_at is not None
+                        else None,
+                        bbox_json=json.dumps(self.live.boxes),
+                    )
                 if profiles is not None and current_detection:
                     profiles.observe(detected.token, request, self.live.sample_time)
                 if (
@@ -1358,6 +1543,15 @@ class LiveWebcamApp:
                         detected.token, (request, self.adapters, sampled_emotion)
                     )
                     if submitted:
+                        trace = getattr(self, "runtime_trace", None)
+                        if trace is not None:
+                            trace.record(
+                                "inference_submitted",
+                                token=detected.token,
+                                capture_id=request.context.capture_id,
+                                captured_monotonic_s=self.live.sample_time,
+                                bbox_json=json.dumps(request.bbox),
+                            )
                         self._presentation_request = (
                             detected.token,
                             request,
@@ -1384,15 +1578,10 @@ class LiveWebcamApp:
             profiles.poll()
         if liveness_preview is not None:
             if usable and not self._detector_failed:
-                # An in-flight frame belongs to the scan in which it was captured.
-                pending_at = (
-                    self.live.sample_time
-                    if self.detector.busy or self.inference.busy
-                    else None
-                )
-                liveness_preview.advance(packet.captured_at, pending_at=pending_at)
+                liveness_preview.advance(accept_time)
             else:
                 liveness_preview.clear()
+        detector_idle = self._detector_is_idle(now)
         # Sample the newest camera frame only when the single detector slot is
         # free. Starting a sample invalidates every previous capture/context.
         # With AENet, let the joined result finish and render once before taking
@@ -1405,11 +1594,16 @@ class LiveWebcamApp:
                 liveness_preview is None
                 or (not self.inference.busy and completed is None)
             )
-            and now >= self._next_detection
+            and (
+                (liveness_preview is not None and not detector_idle)
+                or now >= self._next_detection
+            )
             and (packet.generation, packet.sequence) != self.live.token
         ):
             token = packet.generation, packet.sequence
             if self.detector.submit(token, packet.frame):
+                if liveness_preview is not None:
+                    liveness_preview.begin_batch()
                 if attendance_verification is not None and not attendance_paused:
                     attendance_verification.pending_capture()
                 if metrics is not None:
@@ -1421,6 +1615,26 @@ class LiveWebcamApp:
                     if self.live.token is not None:
                         metrics.count("analysis_superseded")
                 self._sampled_sequence = packet.sequence
+                trace = getattr(self, "runtime_trace", None)
+                if trace is not None and liveness_preview is not None:
+                    previous_dispatch = getattr(self, "_analysis_dispatched_at", None)
+                    trace.record(
+                        "scheduler",
+                        token=token,
+                        reason="idle_poll" if detector_idle else "workers_ready",
+                        details_json=json.dumps(
+                            {
+                                "detector_idle": detector_idle,
+                                "no_face_for_seconds": now - self._no_face_since
+                                if getattr(self, "_no_face_since", None) is not None
+                                else None,
+                                "dispatch_gap_ms": (now - previous_dispatch) * 1000
+                                if previous_dispatch is not None
+                                else None,
+                            }
+                        ),
+                    )
+                self._analysis_dispatched_at = now
                 self._detection_frame = packet.frame
                 presentation = getattr(self, "presentation", None)
                 if presentation is not None:
@@ -1431,7 +1645,13 @@ class LiveWebcamApp:
                 emotion_display = getattr(self, "emotion_presentation", None)
                 if emotion_display is not None:
                     emotion_display.new_context()
-                self._next_detection = now + self.ANALYSIS_INTERVAL
+                self._next_detection = now + (
+                    self.IDLE_DETECTION_INTERVAL
+                    if detector_idle
+                    else 0.0
+                    if liveness_preview is not None
+                    else self.ANALYSIS_INTERVAL
+                )
         self._poll_test_enrollment()
         if getattr(self, "_dashboard", None) is not None:
             from .dashboard import camera_status
@@ -1443,11 +1663,33 @@ class LiveWebcamApp:
                 receipt = attendance_verification.record_automatically()
                 if receipt is not None:
                     self._dashboard.attendance_view.show_record_result(receipt)
+        trace = getattr(self, "runtime_trace", None)
+        if trace is not None and attendance_verification is not None:
+            service = attendance_verification.service
+            attendance_state = service.state
+            trace_key = (service.session_id, attendance_state.code)
+            if trace_key != getattr(self, "_trace_attendance_key", None):
+                self._trace_attendance_key = trace_key
+                trace.record(
+                    "attendance",
+                    token=self.live.token,
+                    attendance_session_id=service.session_id,
+                    attempt_id=attendance_verification._attempt_id,
+                    status=attendance_state.code,
+                    reason="state_transition",
+                )
         self._draw_regions()
         self._render()
         if metrics is not None:
             metrics.duration("gui_tick", monotonic() - now)
-            metrics.report()
+            performance = (
+                metrics.report()
+                if getattr(self, "_print_diagnostics", False)
+                else metrics.snapshot()
+            )
+            trace = getattr(self, "runtime_trace", None)
+            if trace is not None and performance is not None:
+                trace.record("performance", details_json=json.dumps(performance))
         # Maintain a frame-period budget rather than adding 33 ms after work.
         finished = monotonic()
         delay = max(1, round((1 / 30 - (finished - now)) * 1000))
@@ -1491,6 +1733,89 @@ class LiveWebcamApp:
             return [], None, unconfirmed
         return boxes, size, unconfirmed
 
+    def _trace_completion(self, completed, usable, now):
+        trace = getattr(self, "runtime_trace", None)
+        if trace is None:
+            return
+        source = getattr(self, "_presentation_request", None)
+        prediction = None
+        batch = completed.value if completed.error is None else ()
+        if (
+            getattr(self, "liveness_preview", None) is not None
+            and completed.error is None
+        ):
+            batch, prediction = completed.value
+        prediction = prediction if isinstance(prediction, dict) else {}
+        batch = batch if isinstance(batch, (list, tuple)) else ()
+        recognition = next(
+            (
+                item.result
+                for item in (batch or ())
+                if isinstance(getattr(item, "result", None), Recognition)
+            ),
+            None,
+        )
+        current = (
+            usable
+            and source is not None
+            and completed.token == self.live.token == source[0]
+        )
+        request = (
+            source[1] if source is not None and source[0] == completed.token else None
+        )
+        context = (
+            request.context
+            if request is not None
+            else next(
+                (
+                    getattr(item, "context", None)
+                    for item in batch
+                    if getattr(item, "context", None) is not None
+                ),
+                None,
+            )
+        )
+        quality = prediction.get("quality", {})
+        pose = prediction.get("pose") or {}
+        trace.record(
+            "inference",
+            token=completed.token,
+            capture_id=context.capture_id if context is not None else None,
+            captured_monotonic_s=source[2] if request is not None else None,
+            status=prediction.get("status", "error"),
+            subject_key=sha256(
+                f"{trace.session_id}:{recognition.person_id}".encode()
+            ).hexdigest()
+            if recognition is not None and recognition.person_id
+            else None,
+            recognition_score=recognition.score if recognition is not None else None,
+            recognition_accepted=recognition.accepted
+            if recognition is not None
+            else None,
+            reason=type(completed.error).__name__
+            if completed.error is not None
+            else prediction.get("error_code", "current")
+            if current
+            else "stale_or_superseded",
+            score=prediction.get("spoof_score"),
+            threshold=prediction.get("threshold"),
+            model_version=prediction.get("model_version"),
+            precision=prediction.get("precision"),
+            inference_ms=completed.duration * 1000,
+            liveness_ms=prediction.get("liveness_ms"),
+            sampled_emotion=source[3]
+            if request is not None and len(source) > 3
+            else None,
+            capture_age_ms=(now - source[2]) * 1000 if request is not None else None,
+            pose_x=pose.get("horizontal"),
+            pose_y=pose.get("vertical"),
+            brightness=quality.get("brightness"),
+            contrast=quality.get("contrast"),
+            blur=quality.get("blur"),
+            bbox_json=json.dumps(request.bbox) if request is not None else None,
+            details_json=json.dumps({"quality": quality}, allow_nan=False),
+        )
+
     def _draw_regions(self):
         now = monotonic()
         boxes, size, unconfirmed = self._display_regions(now)
@@ -1513,8 +1838,8 @@ class LiveWebcamApp:
                 preview = self.liveness_preview
                 if (
                     preview is not None
-                    and preview.last_check is not None
-                    and preview.last_check.decision == "spoof"
+                    and preview.display_view(now) is not None
+                    and preview.display_view(now).decision == "spoof"
                     and preview.box == self.live.boxes[0]
                     and preview.current(self.live, now, self.MAX_AGE) is not None
                 ):
@@ -1589,8 +1914,13 @@ class LiveWebcamApp:
                 tags="region",
             )
 
-    def _draw_identity_overlay(self, state, view, now):
-        from .identity_overlay import CanvasIdentityOverlay, identity_label, preview_box
+    def _draw_identity_overlay(self, state, view, now, *, liveness_result=None):
+        from .identity_overlay import (
+            CanvasIdentityOverlay,
+            IdentityLabel,
+            identity_label,
+            preview_box,
+        )
 
         boxes, size, unconfirmed = self._display_regions(now)
         workspace = getattr(self, "_local_workspace", False)
@@ -1603,6 +1933,22 @@ class LiveWebcamApp:
             trained=getattr(self, "_trained_recognition_enabled", False),
             unverified_preview=workspace,
         )
+        preview = getattr(self, "liveness_preview", None)
+        if workspace and preview is not None and len(boxes) == 1:
+            if liveness_result is None:
+                reading = preview.display_view(now)
+                decision = reading.decision if reading else None
+            else:
+                decision = liveness_result.value
+            if decision in ("spoof", "uncertain"):
+                label = IdentityLabel(decision)
+            elif decision == "live":
+                if label is None or label.text.startswith("Checking"):
+                    label = IdentityLabel("live")
+            elif decision in (None, "Collecting frames"):
+                label = IdentityLabel("Checking…")
+            else:
+                label = None
         if label is None or size is None or min(self.preview_size) <= 0:
             if self._identity_overlay is not None:
                 self._identity_overlay.hide()
@@ -1635,31 +1981,98 @@ class LiveWebcamApp:
             emotion_display.view(render_time) if emotion_display is not None else None
         )
         self._last_display_view, self._last_emotion_view = view, emotion_view
-        if hasattr(self, "_identity_overlay"):
-            self._draw_identity_overlay(state, view, render_time)
         inspector = getattr(self, "_diagnostics_view", None)
         trial = self.current_liveness_trial()
         liveness_preview = getattr(self, "liveness_preview", None)
         liveness_reading = (
-            liveness_preview.display_text() if liveness_preview is not None else None
+            liveness_preview.display_text(render_time)
+            if liveness_preview is not None
+            else None
         )
+        trace = getattr(self, "runtime_trace", None)
+        if trace is not None and liveness_preview is not None:
+            reading = liveness_preview.display_view(render_time)
+            trace_key = (
+                liveness_preview.token,
+                reading,
+                liveness_preview.collected_frames,
+            )
+            if trace_key != getattr(self, "_trace_preview_key", None):
+                self._trace_preview_key = trace_key
+                trace.record(
+                    "preview",
+                    token=liveness_preview.token,
+                    status=reading.decision if reading else "checking",
+                    reason="median_decided"
+                    if reading
+                    and liveness_preview.last_check_tokens
+                    and liveness_preview.last_check_tokens[-1] == liveness_preview.token
+                    else "last_median_retained"
+                    if reading and reading.decision in ("live", "spoof")
+                    else "uncertain_sample"
+                    if reading
+                    else "collecting_or_expired",
+                    details_json=json.dumps(
+                        {
+                            "collected_frames": liveness_preview.collected_frames,
+                            "maximum_frames": liveness_preview.MAX_FRAMES,
+                            "pending_median_bounds": asdict(
+                                liveness_preview.pending_evidence
+                            )
+                            if liveness_preview.pending_evidence is not None
+                            else None,
+                            "decision_frames": reading.valid_frames
+                            if reading
+                            else None,
+                            "minimum_final_median": reading.minimum_final_median
+                            if reading
+                            else None,
+                            "maximum_final_median": reading.maximum_final_median
+                            if reading
+                            else None,
+                            "decision_capture_tokens": liveness_preview.last_check_tokens,
+                            "decision_capture_window": liveness_preview.last_check_window,
+                        }
+                    ),
+                    score=reading.observed_median_spoof_score if reading else None,
+                    threshold=liveness_preview.threshold,
+                    capture_age_ms=(render_time - liveness_preview._last_capture) * 1000
+                    if liveness_preview._last_capture is not None
+                    else None,
+                )
+        liveness_result = None
         if getattr(self, "_dashboard", None) is not None:
             sample = (
                 liveness_preview.current(self.live, render_time, self.MAX_AGE)
                 if liveness_preview is not None
                 else None
             )
-            self._dashboard.update_preview(
+            results = self._dashboard.update_preview(
                 state,
                 view,
                 emotion_view,
                 detecting=self.live.status.startswith("Processing"),
-                scan=liveness_preview.last_check
+                scan=liveness_preview.display_view(render_time)
                 if liveness_preview is not None
                 else None,
+                last_scan=liveness_preview.last_check
+                if liveness_preview is not None
+                else None,
+                collected_frames=liveness_preview.collected_frames
+                if liveness_preview is not None
+                else 0,
+                batch_frames=liveness_preview.MAX_FRAMES
+                if liveness_preview is not None
+                else 45,
                 trained_liveness=liveness_preview is not None,
                 trained_emotion=self._trained_emotion_enabled,
                 score_error=sample is not None and sample.frame_status == "error",
+            )
+            if isinstance(results, tuple):
+                liveness_result = results[1]
+        if hasattr(self, "_identity_overlay"):
+            self._draw_identity_overlay(
+                state, view, render_time, liveness_result=liveness_result
             )
         profiles = getattr(self, "_trial_profiles", None)
         overlay = getattr(self, "_registration_overlay", None)
@@ -1806,16 +2219,14 @@ class LiveWebcamApp:
                 and not state.recognition.accepted
             )
             prompt = (
-                (
-                    "Unknown? Registration options open the form only. Genuine saving is disabled."
-                )
+                (REGISTRATION_MESSAGES["options_only"])
                 if view is not None
-                else "Unknown — Register a new person. Genuine enrollment requires trained liveness."
+                else REGISTRATION_MESSAGES["unknown"]
                 if unknown
-                else "Genuine registration and attendance remain disabled."
+                else REGISTRATION_MESSAGES["disabled"]
             )
             if getattr(self, "_mode_supported", False) and not self._developer_mode:
-                prompt = "Unknown person? Open registration options. Saving remains disabled."
+                prompt = REGISTRATION_MESSAGES["standard"]
             if workspace:
                 matched_name = view.identity_name if view is not None else None
                 if (
@@ -1825,27 +2236,27 @@ class LiveWebcamApp:
                 ):
                     matched_name = state.recognition.name
                 if registering:
-                    prompt = "Follow the five capture steps below the camera."
+                    prompt = REGISTRATION_MESSAGES["steps"]
                 elif liveness_preview is None:
                     prompt = (
-                        "Local registration requires the AENet-Full checkpoint."
+                        REGISTRATION_MESSAGES["requires_model"]
                         if self._developer_mode
-                        else "Registration unavailable."
+                        else REGISTRATION_MESSAGES["unavailable"]
                     )
                 elif not registration_requested and getattr(
                     profiles, "save_notice", None
                 ):
                     prompt = profiles.save_notice
                 elif matched_name:
-                    prompt = f"Face matches the saved profile “{matched_name}”. Show a new person to register."
+                    prompt = REGISTRATION_MESSAGES["matched"].format(name=matched_name)
                 elif registration_requested:
-                    prompt = "Waiting for one unregistered face. Ask the new person to face the camera."
+                    prompt = REGISTRATION_MESSAGES["waiting"]
                 elif can_register:
-                    prompt = "New face detected. You can start registration."
+                    prompt = REGISTRATION_MESSAGES["new"]
                 else:
-                    prompt = "Select Register new person to start."
+                    prompt = REGISTRATION_MESSAGES["start"]
             elif profiles is not None:
-                prompt = "Capture reference photos to create a named test profile for this session."
+                prompt = REGISTRATION_MESSAGES["photos"]
             if prompt != getattr(self, "_last_registration_prompt", None):
                 self.registration_prompt.set(prompt)
                 self._last_registration_prompt = prompt
@@ -2012,7 +2423,27 @@ class LiveWebcamApp:
         self._last_render = None
         self._render()
 
+    def _registration_messages(self):
+        # Profile-only text remains behind widget construction, like its model
+        # imports; CLI help and headless preview do not load the profile UI.
+        from .trial_profiles import SAVED_PROFILE_NOTICE
+
+        gallery = getattr(getattr(self.adapters, "matcher", None), "_gallery", None)
+        names = (
+            [person.name for person in gallery.people] if gallery is not None else []
+        )
+        messages = [
+            text for text in REGISTRATION_MESSAGES.values() if "{name}" not in text
+        ]
+        for name in names:
+            messages.append(REGISTRATION_MESSAGES["matched"].format(name=name))
+            messages.append(SAVED_PROFILE_NOTICE.format(name=name))
+        return messages
+
     def _trial_gallery_changed(self):
+        slot = getattr(self, "_registration_prompt_slot", None)
+        if slot is not None:
+            self._dashboard.reserve_message_lines(slot, 3)
         # Gallery edits invalidate in-flight recognition without restarting the camera.
         self._registration_requested = False
         attendance_verification = getattr(self, "_attendance_verification", None)
@@ -2025,6 +2456,7 @@ class LiveWebcamApp:
             liveness_preview.clear()
         self._presentation_request = None
         self._next_detection = 0
+        self._no_face_since = None
         self._last_render = None
         self._render()
 
@@ -2132,10 +2564,20 @@ class LiveWebcamApp:
         if worker is not None:
             worker.close()
         if getattr(self, "metrics", None) is not None:
-            self.metrics.report(force=True)
+            performance = (
+                self.metrics.report(force=True)
+                if getattr(self, "_print_diagnostics", False)
+                else self.metrics.snapshot(force=True)
+            )
+            trace = getattr(self, "runtime_trace", None)
+            if trace is not None and performance is not None:
+                trace.record("performance", details_json=json.dumps(performance))
         inspector = getattr(self, "_diagnostics_view", None)
         if inspector is not None:
             inspector.window.destroy()
+        trace = getattr(self, "runtime_trace", None)
+        if trace is not None:
+            trace.close()
         self._completed_diagnostic = None
         self.root.destroy()
 
@@ -2215,6 +2657,17 @@ def main(argv=None) -> int:
         action="store_true",
         help="Print aggregate performance counters every 5 s.",
     )
+    trace_options = parser.add_mutually_exclusive_group()
+    trace_options.add_argument(
+        "--runtime-trace-db",
+        type=Path,
+        help="Local queryable runtime trace SQLite path (enabled by default in the local workspace).",
+    )
+    trace_options.add_argument(
+        "--no-runtime-trace",
+        action="store_true",
+        help="Disable persisted runtime tracing for this run.",
+    )
     parser.add_argument(
         "--opencv-threads",
         type=int,
@@ -2227,6 +2680,18 @@ def main(argv=None) -> int:
     )
     parser.add_argument(
         "--face-checkpoint", help="Selected trained Face recognition checkpoint."
+    )
+    parser.add_argument(
+        "--liveness-device",
+        choices=("cpu", "cuda"),
+        default="cpu",
+        help="Explicit device for the released liveness model; CUDA never falls back to CPU.",
+    )
+    parser.add_argument(
+        "--detector-device",
+        choices=("cpu", "cuda"),
+        default="cpu",
+        help="Released YuNet device; CUDA requires optional ONNX Runtime GPU dependencies.",
     )
     liveness_options = parser.add_mutually_exclusive_group()
     liveness_options.add_argument(
@@ -2387,6 +2852,14 @@ def main(argv=None) -> int:
             )
         liveness_checkpoint = LOCAL_LIVENESS_CHECKPOINT
 
+    if args.liveness_device == "cuda" and liveness_checkpoint is None:
+        parser.error(
+            "--liveness-device cuda requires the released liveness checkpoint."
+        )
+    if args.detector_device == "cuda" and liveness_checkpoint is None:
+        parser.error(
+            "--detector-device cuda requires the released liveness checkpoint."
+        )
     if args.attendance_verification_test and liveness_checkpoint is None:
         parser.error(
             "Candidate verification requires the released AENet-Full checkpoint."
@@ -2477,7 +2950,12 @@ def main(argv=None) -> int:
         from .liveness_preview import ReleasedLiveness
 
         try:
-            released_liveness = ReleasedLiveness(liveness_checkpoint, args.yunet_model)
+            released_liveness = ReleasedLiveness(
+                liveness_checkpoint,
+                args.yunet_model,
+                device=args.liveness_device,
+                detector_device=args.detector_device,
+            )
         except (
             OSError,
             RuntimeError,
@@ -2566,7 +3044,16 @@ def main(argv=None) -> int:
             else f"{args.detector} (CPU)"
         )
         if released_liveness is not None:
-            detector_name = "YuNet (AENet-Full release, CPU)"
+            detector_name = (
+                f"YuNet (AENet-Full release, {args.detector_device.upper()})"
+            )
+        runtime_trace_path = None
+        if not args.no_runtime_trace and (
+            args.local_workspace or args.runtime_trace_db
+        ):
+            from .runtime_trace import DEFAULT_TRACE_DB
+
+            runtime_trace_path = args.runtime_trace_db or DEFAULT_TRACE_DB
         try:
             app = LiveWebcamApp(
                 root,
@@ -2575,6 +3062,7 @@ def main(argv=None) -> int:
                 scenario=args.dev_scenario,
                 detector=detector,
                 diagnostics=args.diagnostics,
+                runtime_trace_path=runtime_trace_path,
                 adapters=adapters,
                 liveness_trial=trial,
                 released_liveness=released_liveness,
@@ -2585,11 +3073,27 @@ def main(argv=None) -> int:
                 runtime_info={
                     "camera_index": None if args.demo_camera else args.camera,
                     "face_detector": detector_name,
-                    "processing_device": "CPU",
+                    "processing_device": "CPU + CUDA"
+                    if released_liveness is not None
+                    and (
+                        released_liveness.provenance["precision"].startswith("cuda_")
+                        or args.detector_device == "cuda"
+                    )
+                    else "CPU",
+                    "detector_device": args.detector_device.upper()
+                    if released_liveness is not None
+                    else "CPU",
+                    "recognition_device": "CPU",
+                    "emotion_device": "CPU",
+                    "liveness_device": released_liveness.provenance["precision"]
+                    .split("_")[0]
+                    .upper()
+                    if released_liveness is not None
+                    else None,
                     "input": "generated" if args.demo_camera else "webcam",
                 },
             )
-        except ValueError as error:
+        except (OSError, ValueError) as error:
             root.destroy()
             parser.exit(1, f"Cannot open workspace: {error}\n")
     root.after_idle(app.start)

@@ -14,6 +14,18 @@ class RegistrationOverlayTests(unittest.TestCase):
         self.canvas.create_text.side_effect = ("heading", "detail", "heading", "detail")
         self.overlay = RegistrationOverlay(self.canvas)
 
+    def test_pose_instructions_match_original_feature(self):
+        self.assertEqual(
+            tuple(pose.instruction for pose in TrialProfiles.POSES),
+            (
+                "Look straight ahead",
+                "Turn slightly left",
+                "Turn slightly right",
+                "Look slightly up",
+                "Look slightly down",
+            ),
+        )
+
     def test_arrows_point_in_the_users_screen_direction(self):
         for index, signs in enumerate(((-1, 0), (1, 0), (0, -1), (0, 1)), start=1):
             with self.subTest(pose=index):
@@ -29,6 +41,16 @@ class RegistrationOverlayTests(unittest.TestCase):
                 )
         self.canvas.tag_raise.assert_called_once_with(
             RegistrationOverlay.TAG, "preview"
+        )
+
+    def test_capture_retry_keeps_current_pose_and_completed_count_visible(self):
+        pose = TrialProfiles.POSES[3]
+        self.overlay.update(RegistrationGuidance(pose, 3, 5, "retry"), (640, 360), 0)
+        self.canvas.itemconfigure.assert_any_call(
+            "heading", text=pose.instruction, width=321
+        )
+        self.canvas.itemconfigure.assert_any_call(
+            "detail", text="3/5 · Try again", fill="#F0C17D"
         )
 
     def test_resize_and_animation_move_existing_items_and_cleanup_stops_updates(self):

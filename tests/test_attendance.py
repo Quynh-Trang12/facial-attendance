@@ -466,7 +466,11 @@ class AttendanceWidgetTests(unittest.TestCase):
         dashboard = self.dashboard(service, automatic_record=True)
         panel = dashboard.attendance_view
         prompt_slot, prompt = dashboard.message_slot(
-            dashboard.results, text="Registration saved."
+            dashboard.results,
+            text="Registration saved.",
+            reserve_messages=(
+                "Waiting for one unregistered face. Ask the new person to face the camera.",
+            ),
         )
         dashboard.reserve_message_lines(prompt_slot, 3)
         prompt_slot.pack(fill="x")
@@ -487,6 +491,74 @@ class AttendanceWidgetTests(unittest.TestCase):
         self.assertIn("Spoof detected", panel.feedback.cget("text"))
         self.assertGreater(prompt.winfo_reqheight(), prompt_height)
         self.assertEqual(button.winfo_y(), button_y)
+
+    def test_message_slot_uses_its_explicit_font_and_textvariable_without_moving_controls(
+        self,
+    ):
+        import tkinter as tk
+        from tkinter import ttk
+
+        dashboard = self.dashboard()
+        message = tk.StringVar(master=self.root, value="Short message")
+        slot, label = dashboard.message_slot(
+            dashboard.results, textvariable=message, font=("TkDefaultFont", 16)
+        )
+        dashboard.reserve_message_lines(slot, 3)
+        slot.pack(fill="x")
+        button = ttk.Button(dashboard.results, text="Register new person")
+        button.pack(anchor="w")
+        self.show_inspector()
+        before = button.winfo_y()
+        for text in ("First line\nSecond line\nThird line", "Short again"):
+            message.set(text)
+            self.root.update()
+            self.assertEqual(button.winfo_y(), before)
+            self.assertGreaterEqual(slot.winfo_height(), label.winfo_reqheight())
+
+    def test_registration_catalog_keeps_button_stable_at_each_inspector_width(self):
+        import tkinter as tk
+        from tkinter import ttk
+        from types import SimpleNamespace
+
+        from facial_attendance.ui.webcam_app import LiveWebcamApp
+
+        app = LiveWebcamApp.__new__(LiveWebcamApp)
+        app.adapters = SimpleNamespace(
+            matcher=SimpleNamespace(
+                _gallery=SimpleNamespace(
+                    people=[
+                        SimpleNamespace(name="A" * 24),
+                        SimpleNamespace(name="W" * 24),
+                    ]
+                )
+            )
+        )
+        dashboard = self.dashboard()
+        message = tk.StringVar(
+            master=self.root, value="Select Register new person to start."
+        )
+        slot, label = dashboard.message_slot(
+            dashboard.results,
+            textvariable=message,
+            style="CardQuiet.TLabel",
+            reserve_messages=app._registration_messages,
+        )
+        dashboard.reserve_message_lines(slot, 3)
+        slot.pack(fill="x")
+        button = ttk.Button(dashboard.results, text="Register new person")
+        button.pack(anchor="w")
+        self.show_inspector()
+        for width in (270, 340):
+            self.parent.columnconfigure(1, minsize=width)
+            self.root.update()
+            before = button.winfo_y()
+            for text in app._registration_messages():
+                message.set(text)
+                self.root.update()
+                self.assertEqual(button.winfo_y(), before, (width, text))
+                self.assertGreaterEqual(
+                    slot.winfo_height(), label.winfo_reqheight(), (width, text)
+                )
 
     def test_opt_in_panel_preserves_preview_and_cannot_write_without_adapter(self):
         preview = self.dashboard()
@@ -567,7 +639,11 @@ class AttendanceWidgetTests(unittest.TestCase):
             token = (1, sequence)
             verifier.expect(token, request, now)
             verifier.accept(
-                token, request, (Completion(request.context, PERSON),), prediction
+                token,
+                request,
+                (Completion(request.context, PERSON),),
+                prediction,
+                median_live=True,
             )
             panel.refresh()
             self.assertEqual(panel.confirm.instate(("!disabled",)), sequence == 5)
@@ -612,7 +688,11 @@ class AttendanceWidgetTests(unittest.TestCase):
             token = (1, sequence)
             verifier.expect(token, request, now)
             verifier.accept(
-                token, request, (Completion(request.context, PERSON),), spoof
+                token,
+                request,
+                (Completion(request.context, PERSON),),
+                spoof,
+                median_live=True,
             )
             panel.refresh(preview_live=True)
             self.assertIn("spoof", panel.feedback.cget("text").lower())

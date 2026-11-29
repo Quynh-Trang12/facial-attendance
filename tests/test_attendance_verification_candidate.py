@@ -45,10 +45,91 @@ class CandidateVerificationTests(unittest.TestCase):
         self.token = (1, 0)
         self.setup_verifier()
 
-    def setup_verifier(self, *, automatic_retry=False, automatic_record=False):
+    def test_median_and_gate_share_frames_without_a_second_live_streak(self):
+        from facial_attendance.ui.liveness_preview import LivenessPreview
+        from facial_attendance.ui.webcam_prototype import Envelope
+
+        preview = LivenessPreview(THRESHOLD)
+        for index in range(45):
+            token, request = self.capture(step=0.05)
+            result = prediction()
+            preview.accept(
+                token,
+                request.bbox,
+                self.now,
+                Envelope(recognition=PERSON, ui_state="preview"),
+                result,
+            )
+            allowed = self.verifier.accept(
+                token,
+                request,
+                (Completion(request.context, PERSON),),
+                result,
+                median_live=preview.live_decision_for(token, now=self.now),
+            )
+            self.assertEqual(self.verifier._gate.count, index + 1)
+            self.assertEqual(allowed, index == 44)
+        self.assertTrue(self.service.state.can_record)
+        self.assertEqual(self.service.record().code, "recorded")
+        self.assertEqual(len(self.records()), 1)
+        # The retained live display is not evidence for the next batch's frame.
+        token, request = self.capture(step=0.05)
+        result = prediction()
+        preview.accept(
+            token,
+            request.bbox,
+            self.now,
+            Envelope(recognition=PERSON, ui_state="preview"),
+            result,
+        )
+        self.assertFalse(
+            self.verifier.accept(
+                token,
+                request,
+                (Completion(request.context, PERSON),),
+                result,
+                median_live=preview.live_decision_for(token, now=self.now),
+            )
+        )
+        self.assertFalse(self.service.state.can_record)
+        self.assertEqual(self.verifier._gate.count, 46)
+
+    def test_omitted_median_permission_cannot_authorize_even_after_gate_passes(self):
+        for _ in range(6):
+            token, request = self.capture()
+            self.assertFalse(
+                self.verifier.accept(
+                    token,
+                    request,
+                    (Completion(request.context, PERSON),),
+                    prediction(),
+                )
+            )
+        self.assertEqual(self.verifier._gate.count, 6)
+        self.assertFalse(self.service.state.can_record)
+
+    def test_cuda_release_requires_prediction_precision_from_same_runtime(self):
+        self.setup_verifier(
+            release={**REGISTRATION_RELEASE, "precision": "cuda_float32"}
+        )
+        for _ in range(4):
+            self.assertFalse(self.sample(result=prediction(precision="cuda_float32")))
+        self.assertTrue(self.sample(result=prediction(precision="cuda_float32")))
+        self.assertTrue(self.service.state.can_record)
+        self.assertFalse(self.sample(result=prediction(precision="cpu_float32")))
+        self.assertFalse(self.service.state.can_record)
+        self.assertEqual(self.records(), [])
+        self.assertFalse(
+            self.sample(result=prediction(precision="cuda_float16_autocast"))
+        )
+        self.assertFalse(self.service.state.can_record)
+
+    def setup_verifier(
+        self, *, automatic_retry=False, automatic_record=False, release=None
+    ):
         self.verifier = AttendanceVerification(
             AttendanceStore(self.path),
-            REGISTRATION_RELEASE,
+            REGISTRATION_RELEASE if release is None else release,
             {
                 "checkpoint_sha256": PERSON.checkpoint_sha256,
                 "preprocessing_version": PERSON.preprocessing_version,
@@ -77,6 +158,7 @@ class CandidateVerificationTests(unittest.TestCase):
             request,
             (Completion(request.context, identity),),
             prediction() if result is None else result,
+            median_live=True,
         )
 
     def five(self, *, identity=PERSON):
@@ -172,7 +254,11 @@ class CandidateVerificationTests(unittest.TestCase):
         ) as complete:
             self.assertTrue(
                 self.verifier.accept(
-                    token, request, (Completion(request.context, PERSON),), prediction()
+                    token,
+                    request,
+                    (Completion(request.context, PERSON),),
+                    prediction(),
+                    median_live=True,
                 )
             )
         recognition, liveness = complete.call_args.args
@@ -239,6 +325,7 @@ class CandidateVerificationTests(unittest.TestCase):
                 request,
                 (Completion(request.context, PERSON),),
                 prediction(THRESHOLD),
+                median_live=True,
             )
         )
         self.assertEqual(self.service.record().code, "spoof")
@@ -253,6 +340,7 @@ class CandidateVerificationTests(unittest.TestCase):
                 queued_request,
                 (Completion(queued_request.context, PERSON),),
                 prediction(),
+                median_live=True,
             )
         )
         self.assertEqual(self.service.record().code, "spoof")
@@ -327,6 +415,7 @@ class CandidateVerificationTests(unittest.TestCase):
                 old_request,
                 (Completion(old_request.context, PERSON),),
                 prediction(),
+                median_live=True,
             )
         )
         self.assertFalse(self.service.state.can_record)
@@ -335,7 +424,11 @@ class CandidateVerificationTests(unittest.TestCase):
                 wrong = replace(request.context, **{field: "other"})
                 self.assertFalse(
                     self.verifier.accept(
-                        token, request, (Completion(wrong, PERSON),), prediction()
+                        token,
+                        request,
+                        (Completion(wrong, PERSON),),
+                        prediction(),
+                        median_live=True,
                     )
                 )
                 self.assertFalse(self.service.state.can_record)
@@ -343,7 +436,11 @@ class CandidateVerificationTests(unittest.TestCase):
         self.now += 1.1
         self.assertFalse(
             self.verifier.accept(
-                token, request, (Completion(request.context, PERSON),), prediction()
+                token,
+                request,
+                (Completion(request.context, PERSON),),
+                prediction(),
+                median_live=True,
             )
         )
         self.assertEqual(self.service.record().code, "stale")
@@ -355,7 +452,11 @@ class CandidateVerificationTests(unittest.TestCase):
         self.service.start_session()
         self.assertFalse(
             self.verifier.accept(
-                token, request, (Completion(request.context, PERSON),), prediction()
+                token,
+                request,
+                (Completion(request.context, PERSON),),
+                prediction(),
+                median_live=True,
             )
         )
         newer_token, newer_request = self.capture()
@@ -366,6 +467,7 @@ class CandidateVerificationTests(unittest.TestCase):
                 newer_request,
                 (Completion(newer_request.context, PERSON),),
                 prediction(),
+                median_live=True,
             )
         )
         self.assertFalse(self.service.state.can_record)
@@ -409,6 +511,7 @@ class CandidateVerificationTests(unittest.TestCase):
                     Completion(request.context, error),
                 ),
                 prediction(),
+                median_live=True,
             )
         )
         self.now += 1.01
@@ -426,6 +529,7 @@ class CandidateAppTests(unittest.TestCase):
         app._attendance_verification = verifier
         app._registration_requested = False
         app.liveness_preview = Mock()
+        app.liveness_preview.live_decision_for.return_value = False
         app.liveness_preview.display_text.return_value = ""
         app._tick()
         verifier.pending_capture.assert_called_once_with()
@@ -437,7 +541,9 @@ class CandidateAppTests(unittest.TestCase):
         raw = prediction()
         app.inference.finish((batch, raw))
         app._tick()
-        verifier.accept.assert_called_once_with(token, request, batch, raw, error=None)
+        verifier.accept.assert_called_once_with(
+            token, request, batch, raw, error=None, median_live=False
+        )
 
         self.now += 0.45
         self.packet(2)
@@ -455,6 +561,7 @@ class CandidateAppTests(unittest.TestCase):
         app._dashboard = Mock()
         app._render = Mock()
         app.liveness_preview = Mock()
+        app.liveness_preview.live_decision_for.return_value = False
         app._tick()
         app.detector.finish([webcam.BOX])
         app._tick()
@@ -526,6 +633,7 @@ class CandidateAppTests(unittest.TestCase):
         app._attendance_verification = verifier
         app._registration_requested = False
         app.liveness_preview = Mock()
+        app.liveness_preview.live_decision_for.return_value = False
         app.liveness_preview.display_text.return_value = ""
         app._tick()
         app.detector.finish([webcam.BOX])
@@ -534,4 +642,6 @@ class CandidateAppTests(unittest.TestCase):
         error = RuntimeError("fixture worker failure")
         app.inference.finish(error=error)
         app._tick()
-        verifier.accept.assert_called_once_with(token, request, None, None, error=error)
+        verifier.accept.assert_called_once_with(
+            token, request, None, None, error=error, median_live=False
+        )

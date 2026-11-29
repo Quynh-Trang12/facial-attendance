@@ -3,7 +3,7 @@
 import unittest
 from math import cos, radians, sin
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import numpy as np
 
@@ -16,11 +16,17 @@ from facial_attendance.ui.registration_pose import (
 from facial_attendance.ui.trial_profiles import TrialProfiles
 
 
-def landmark_fixture(*, yaw=0, pitch=0, roll=0):
+def landmark_fixture(*, yaw=0, pitch=0, roll=0, mouth_depth=0):
     """Project an approximate 3D face into an unmirrored camera frame."""
     yaw, pitch, roll = map(radians, (yaw, pitch, roll))
     result = []
-    for x, y, z in ((-32, 0, 0), (32, 0, 0), (0, 32, 29), (-23, 59, 0), (23, 59, 0)):
+    for x, y, z in (
+        (-32, 0, 0),
+        (32, 0, 0),
+        (0, 32, 29),
+        (-23, 59, mouth_depth),
+        (23, 59, mouth_depth),
+    ):
         x, z = x * cos(yaw) + z * sin(yaw), z * cos(yaw) - x * sin(yaw)
         y = y * cos(pitch) + z * sin(pitch)
         result.append(
@@ -52,6 +58,21 @@ class RegistrationPoseTests(unittest.TestCase):
                     ),
                     expected_steps,
                 )
+
+    def test_gentle_pitch_with_mouth_depth_matches_only_the_requested_direction(self):
+        neutral = measure_pose(landmark_fixture(mouth_depth=20))
+        for pitch, direction in ((-8, (0, -1)), (8, (0, 1))):
+            with self.subTest(pitch=pitch):
+                pose = measure_pose(landmark_fixture(pitch=pitch, mouth_depth=20))
+                self.assertTrue(pose.matches(direction, neutral))
+                self.assertFalse(pose.matches((0, -direction[1]), neutral))
+                self.assertFalse(pose.matches((-1, 0), neutral))
+                self.assertFalse(pose.matches((1, 0), neutral))
+        for pitch in (-2, 0, 2):
+            with self.subTest(pitch=pitch):
+                pose = measure_pose(landmark_fixture(pitch=pitch, mouth_depth=20))
+                self.assertFalse(pose.matches((0, -1), neutral))
+                self.assertFalse(pose.matches((0, 1), neutral))
 
     def test_compensates_modest_roll_and_rejects_unreliable_landmarks(self):
         frontal = measure_pose(landmark_fixture(roll=14))
@@ -127,6 +148,15 @@ class RegistrationPoseTests(unittest.TestCase):
             self.assertIsNone(estimator(request))
         estimator.detector.detect.return_value = [(face[0], None)]
         self.assertIsNone(estimator(request))
+
+    def test_registration_pose_uses_selected_detector_device(self):
+        estimator = RegistrationPoseEstimator("local.onnx", device="cuda")
+        with patch(
+            "facial_attendance.liveness.models.face_detector.YuNetFaceDetector"
+        ) as detector:
+            detector.return_value.detect.return_value = []
+            self.assertIsNone(estimator(SimpleNamespace(frame=object())))
+            detector.assert_called_once_with("local.onnx", device="cuda")
 
     def test_unavailable_detector_cannot_supply_pose_evidence(self):
         estimator = RegistrationPoseEstimator("not-loaded.onnx")

@@ -338,6 +338,77 @@ class LiveAppTests(unittest.TestCase):
         self.assertEqual(app._draw_frame.call_count, 29)
         self.assertIsNone(app.inference.job)
 
+    def test_released_analysis_uses_free_workers_and_latest_frame_without_timer_wait(
+        self,
+    ):
+        from facial_attendance.ui.liveness_preview import THRESHOLD, LivenessPreview
+
+        app = self.app
+        app.liveness_preview = LivenessPreview(THRESHOLD)
+        app._next_detection = self.now + 100
+        app._tick()
+        self.assertTrue(app.detector.busy)
+        app.detector.finish([BOX])
+        app._tick()
+        token, (request, adapters, emotion) = app.inference.job
+        pending = app.inference.job
+        for sequence in range(2, 5):
+            self.now += 0.033
+            self.packet(sequence)
+            app._tick()
+            self.assertFalse(app.detector.busy)
+            self.assertIs(app.inference.job, pending)
+        batch = evaluate_adapters((request, adapters, emotion), unverified_preview=True)
+        app.inference.finish(
+            (batch, {"status": "live", "spoof_score": 0.2, "threshold": THRESHOLD})
+        )
+        app._tick()
+        # Render this completion once before superseding its context.
+        self.assertFalse(app.detector.busy)
+        self.now += 0.033
+        latest = self.packet(5)
+        app._tick()
+        self.assertTrue(app.detector.busy)
+        self.assertEqual(app.detector.job[0], (latest.generation, latest.sequence))
+        self.assertIs(app.detector.job[1], latest.frame)
+
+    def test_released_spoof_to_checking_to_live_without_camera_reset(self):
+        from facial_attendance.ui.liveness_preview import THRESHOLD, LivenessPreview
+
+        app = self.app
+        preview = app.liveness_preview = LivenessPreview(THRESHOLD)
+        for index in range(90):
+            self.now = 10 + index * 0.1
+            self.packet(index + 1)
+            app._tick()
+            self.assertTrue(app.detector.busy)
+            self.assertIsNone(preview.view(self.now))
+            app.detector.finish([BOX])
+            app._tick()
+            _, (request, adapters, emotion) = app.inference.job
+            spoof = index < 45
+            app.inference.finish(
+                (
+                    evaluate_adapters(
+                        (request, adapters, emotion), unverified_preview=True
+                    ),
+                    {
+                        "status": "spoof" if spoof else "live",
+                        "spoof_score": 0.9 if spoof else 0.1,
+                        "threshold": THRESHOLD,
+                    },
+                )
+            )
+            app._tick()
+            if index in (44, 89):
+                self.assertEqual(
+                    preview.view(self.now).decision, "spoof" if spoof else "live"
+                )
+            else:
+                self.assertIsNone(preview.view(self.now))
+        app.feed.restart.assert_not_called()
+        self.assertEqual(app._generation, 1)
+
     def test_analysis_waits_for_revised_cadence_and_samples_the_latest_packet(self):
         self.run_one_face()
         app = self.app
@@ -431,6 +502,22 @@ class LiveAppTests(unittest.TestCase):
         app._tick()
         self.assertEqual(app.controller.state.errors[0].code, "camera_unavailable")
         self.assertEqual(app.live.boxes, [])
+
+    def test_trace_records_detector_failure_without_masking_primary_error(self):
+        app = self.app
+        app.runtime_trace = Mock()
+        app._tick()
+        app.detector.finish(error=FaceDetectorUnavailable("missing detector"))
+        app._tick()
+        self.assertEqual(app.controller.state.errors[0].code, "model_unavailable")
+        events = [
+            call
+            for call in app.runtime_trace.record.call_args_list
+            if call.args[0] == "detection"
+        ]
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0].kwargs["status"], "error")
+        self.assertIsNotNone(events[0].kwargs["captured_monotonic_s"])
 
     def test_detector_unavailable_stays_visible_until_retry_and_no_boxes_are_invented(
         self,

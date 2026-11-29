@@ -240,6 +240,63 @@ class SchedulingTests(unittest.TestCase):
         self.assertEqual(app.detector.job, ((1, 20), newest.frame))
         self.assertTrue(app.detector.busy)
 
+    def test_released_detector_idles_after_two_seconds_and_wakes_on_face(self):
+        from facial_attendance.ui.liveness_preview import THRESHOLD, LivenessPreview
+
+        app = self.app
+        app.liveness_preview = LivenessPreview(THRESHOLD)
+        app._tick()
+        app.detector.finish([])
+        app._tick()
+        self.assertEqual(app._no_face_since, 10.0)
+        self.now = 12.01
+        self.packet(2)
+        app._tick()
+        self.assertTrue(app._detector_is_idle(self.now))
+        self.assertTrue(app.detector.busy)
+        app.detector.finish([])
+        app._tick()
+        self.assertFalse(app.inference.busy)
+        for sequence in range(3, 8):
+            self.now = 12.01 + (sequence - 2) * 0.03
+            self.packet(sequence)
+            app._tick()
+            self.assertFalse(app.detector.busy)
+        self.assertGreaterEqual(app._draw_frame.call_count, 7)
+        self.now = 12.22
+        latest = self.packet(8)
+        app._tick()
+        self.assertEqual(app.detector.job, ((1, 8), latest.frame))
+        app.detector.finish([legacy.BOX])
+        app._tick()
+        self.assertFalse(app._detector_is_idle(self.now))
+        self.assertIsNone(app._no_face_since)
+        self.assertTrue(app.inference.busy)
+        token, args = app.inference.job
+        app.inference.finish(
+            (
+                evaluate_adapters(args, unverified_preview=True),
+                {"status": "live", "spoof_score": 0.2, "threshold": THRESHOLD},
+            )
+        )
+        app._tick()
+        self.now += 0.033
+        self.packet(9)
+        app._tick()
+        self.assertTrue(app.detector.busy)
+        self.assertEqual(app.detector.job[0], (1, 9))
+
+    def test_camera_failure_clears_idle_evidence(self):
+        from facial_attendance.ui.liveness_preview import THRESHOLD, LivenessPreview
+
+        app = self.app
+        app.liveness_preview = LivenessPreview(THRESHOLD)
+        app._no_face_since = 7.0
+        self.packet(error="Camera unavailable")
+        app._tick()
+        self.assertIsNone(app._no_face_since)
+        self.assertFalse(app._detector_is_idle(self.now))
+
     def test_gui_budget_subtracts_rendering_time_and_counts_dropped_preview_frames(
         self,
     ):
