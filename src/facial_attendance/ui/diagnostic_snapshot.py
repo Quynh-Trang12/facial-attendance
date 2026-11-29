@@ -117,7 +117,9 @@ def privacy_safe_snapshot(data, metadata, *, paused=False):
                 runtime.get("processing_device"),
                 ("CPU", "GPU", "CUDA", "MPS", "CPU + GPU", "CPU + CUDA"),
             ),
-            "liveness_device": choice(runtime.get("liveness_device"), ("CPU", "GPU", "CUDA")),
+            "liveness_device": choice(
+                runtime.get("liveness_device"), ("CPU", "GPU", "CUDA")
+            ),
             **{
                 key: choice(runtime.get(key), ("CPU", "GPU", "CUDA", "MPS"))
                 for key in ("detector_device", "recognition_device", "emotion_device")
