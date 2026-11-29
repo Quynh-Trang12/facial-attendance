@@ -1128,6 +1128,12 @@ class LiveWebcamApp:
 
     def _set_mode(self, developer, *, open_diagnostics=True):
         self._developer_mode = bool(developer)
+        profiles = getattr(self, "_trial_profiles", None)
+        if not developer and profiles is not None and profiles.active:
+            # Hiding the form alone leaves recognition bypassed by registration.
+            # Cancel the draft and invalidate pending registration completions.
+            profiles.cancel()
+            self._trial_gallery_changed()
         if getattr(self, "_dashboard", None) is not None:
             if developer:
                 self._profile_controls.pack(fill="x")

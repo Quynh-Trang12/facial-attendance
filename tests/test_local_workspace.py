@@ -223,6 +223,51 @@ class GuidedRegistrationTests(unittest.TestCase):
         self.assertEqual(len(self.store.load().people), 0)
         self.assertIn("check-in records cleared", self.profiles.status.get())
 
+    def test_two_saved_profiles_match_and_standard_mode_exits_registration_bypass(self):
+        for index, name in enumerate(("First", "Second")):
+            if index:
+                self.profiles.show()
+                self.profiles.consent.set(True)
+                self.profiles.change_consent()
+            self.profiles.name.set(name)
+            with patch.object(self.inference, "embed", return_value=unit(index)):
+                for _ in range(5):
+                    self.capture(0.2)
+            self.profiles.save()
+            self.assertFalse(self.profiles.active)
+        self.assertEqual(len(self.store.load().people), 2)
+        _, request, _ = self.observe(0.2, respond=False)
+        for index, name in enumerate(("First", "Second")):
+            with patch.object(self.inference, "embed", return_value=unit(index)):
+                result = self.adapters.recognition_adapter(request).result
+            self.assertEqual(result.name, name)
+            self.assertTrue(result.accepted)
+
+        self.profiles.show()
+        with patch.object(self.inference, "embed", return_value=unit(0)) as embed:
+            self.assertFalse(self.adapters.recognition_adapter(request).result.accepted)
+            embed.assert_not_called()
+            app = SimpleNamespace(
+                _trial_profiles=self.profiles,
+                _dashboard=None,
+                _trial_gallery_changed=Mock(),
+                diagnostics_button=Mock(),
+                mode_button=Mock(),
+                source_label=Mock(),
+                _controlled_registration=False,
+                live=SimpleNamespace(stability=SimpleNamespace(hold_seconds=0.2)),
+                hint=Mock(),
+                _close_debug=Mock(),
+                _render=Mock(),
+            )
+            LiveWebcamApp._set_mode(app, False)
+            self.assertFalse(self.profiles.active)
+            app._trial_gallery_changed.assert_called_once_with()
+            result = self.adapters.recognition_adapter(request).result
+            self.assertTrue(result.accepted)
+            self.assertEqual(result.name, "First")
+        self.assertEqual(len(self.store.load().people), 2)
+
     def test_cuda_release_requires_matching_prediction_precision(self):
         self.profiles._liveness_provenance = {
             **REGISTRATION_RELEASE,
