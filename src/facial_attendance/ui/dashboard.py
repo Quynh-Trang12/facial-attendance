@@ -61,6 +61,7 @@ def preview_results(
     last_scan=None,
     collected_frames=0,
     batch_frames=45,
+    liveness_instruction=None,
 ):
     """Map display-safe results. A scan result alone carries no identity authority."""
     phase = phase or state.ui_state
@@ -101,6 +102,8 @@ def preview_results(
             "uncertain" if phase == "no_face" else "Waiting for a face",
             "No current liveness result",
         )
+    elif liveness_instruction is not None:
+        liveness = Result("uncertain", liveness_instruction, "warning")
     elif score_error and scan is None:
         liveness = Result("Scoring error", "Waiting for another sample", "error")
     elif scan is None:
@@ -114,7 +117,11 @@ def preview_results(
         tone = {"live": "success", "spoof": "error", "uncertain": "warning"}[
             scan.decision
         ]
-        liveness = Result(scan.decision, f"Last scan at {scan.local_time}", tone)
+        liveness = Result(
+            scan.decision,
+            liveness_instruction or f"Last scan at {scan.local_time}",
+            tone,
+        )
 
     if blocked:
         expression = Result("Waiting for a face", "Facial expression preview")
@@ -520,6 +527,7 @@ class Dashboard:
         last_scan=None,
         collected_frames=0,
         batch_frames=45,
+        liveness_instruction=None,
     ):
         self._preview_phase = preview_phase(
             state.ui_state, detecting, self._preview_phase
@@ -536,6 +544,7 @@ class Dashboard:
             last_scan=last_scan,
             collected_frames=collected_frames,
             batch_frames=batch_frames,
+            liveness_instruction=liveness_instruction,
         )
         self.set_results(results)
         if self.attendance_view is not None:

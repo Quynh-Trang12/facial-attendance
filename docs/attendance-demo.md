@@ -192,3 +192,11 @@ Reproduce the analysis from a saved output directory of the [camera replay](../s
 ```sh
 .venv/bin/python scripts/evaluation/analyze_camera_streaks.py --input /path/to/replay-output --output /tmp/camera-prediction-streaks.json
 ```
+
+
+### User-selected minimum face size
+
+The local webcam trial rejects detected crops smaller than 0.13015625 of the source-frame area, before AENet scoring. This boundary comes from the final capture of the scan completed on 2026-11-29 at 12:08:12 UTC+07:00: source 640 × 480, face 168 × 238, capture ID `94c5da753b874b7eb4de586440a400d9`, trace inference event 73567. Equality is accepted. Smaller crops return uncertain with **Move face closer** and reset the attendance live streak. They contribute no score and preserve the pending count of valid median samples while the same face remains continuously detected. Face loss/change, camera discontinuity and other invalid inference results still discard the batch. Source-area normalization preserves the boundary under proportional resizing, but does not calibrate physical distance or different camera fields of view. This is the user-selected personal trial boundary, not a validated population threshold. The standalone adapter and historical camera evaluator retain their original input policy.
+
+
+To test another minimum face area, append `--minimum-face-area-fraction 0.10` to the webcam launch command (10% of frame area), or use `--minimum-face-area-fraction 0` to disable this filter. Restart the app after changing the launch argument. The effective value is recorded in runtime session metadata; changing a constructor default does not override an explicit launch value. The default is 0.13015625. **Move face closer** remains visible while the next frame is processed and clears on a fresh acceptable-size result, face loss or stale evidence.

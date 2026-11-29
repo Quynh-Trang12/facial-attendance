@@ -19,6 +19,8 @@ MODEL_ID = "liveness-resnet18-aenet-full"
 MODEL_VERSION = "f16fbfaf36046f75"
 EPOCH = 18
 THRESHOLD = 0.46483826637268066
+# User-selected 2026-11-29 12:08:12 +07 scan, capture 94c5da753b874b7eb4de586440a400d9.
+MIN_FACE_AREA_FRACTION = 128 * 210 / (640 * 480)
 
 
 def valid_spoof_score(prediction, threshold):
@@ -42,6 +44,7 @@ def valid_spoof_score(prediction, threshold):
 class LivenessSample:
     frame_status: str
     spoof_score: float | None = None
+    reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -56,11 +59,20 @@ class LastLivenessCheck:
 
 class ReleasedLiveness:
     def __init__(
-        self, checkpoint, detector_model, *, device="cpu", detector_device="cpu"
+        self,
+        checkpoint,
+        detector_model,
+        *,
+        device="cpu",
+        detector_device="cpu",
+        minimum_face_area_fraction=0.0,
     ):
         from ..liveness.inference.liveness_adapter import LivenessAdapter
         from ..liveness.models.face_detector import YuNetFaceDetector
 
+        if not 0 <= minimum_face_area_fraction <= 1:
+            raise ValueError("Minimum face area fraction must be in [0, 1]")
+        self.minimum_face_area_fraction = minimum_face_area_fraction
         checkpoint = Path(checkpoint)
         if file_sha256(checkpoint) != CHECKPOINT_SHA256:
             raise ValueError(
@@ -112,7 +124,20 @@ class ReleasedLiveness:
         prediction = None
         try:
             image = Image.fromarray(cv2.cvtColor(request.face_crop, cv2.COLOR_BGR2RGB))
-            prediction = self.adapter.predict_face(image)
+            frame_height, frame_width = request.frame.shape[:2]
+            crop_height, crop_width = request.face_crop.shape[:2]
+            area_fraction = crop_width * crop_height / (frame_width * frame_height)
+            if area_fraction < getattr(self, "minimum_face_area_fraction", 0.0):
+                prediction = {
+                    **self.provenance,
+                    "status": "uncertain",
+                    "reason": "face_too_small",
+                    "spoof_score": None,
+                    "live_score": None,
+                    "allow_attendance": False,
+                }
+            else:
+                prediction = self.adapter.predict_face(image)
             # Detection and scoring have one in-flight slot in the webcam.
             # Match object and box before attaching observational pose evidence;
             # this cached pose never authorizes a capture or attendance write.
@@ -248,8 +273,27 @@ class LivenessPreview:
         score = valid_spoof_score(prediction, self.threshold)
         if isinstance(prediction, dict):
             self.sample = LivenessSample(
-                prediction.get("status", "error"), prediction.get("spoof_score")
+                prediction.get("status", "error"),
+                prediction.get("spoof_score"),
+                prediction.get("reason"),
             )
+        if (
+            score is None
+            and self.sample.frame_status == "uncertain"
+            and self.sample.reason == "face_too_small"
+        ):
+            # A size-filter rejection contributes no score. Preserve the pending
+            # batch while this same face remains continuously detected; identity,
+            # camera and missing-face invalidation still discard it upstream.
+            self.pending_evidence = None
+            self.last_check = LastLivenessCheck(
+                "uncertain", None, 0, datetime.now().strftime("%H:%M:%S")
+            )
+            self.last_check_tokens = None
+            self.last_check_window = (captured_at, captured_at)
+            self._published_at = None
+            self._collecting = False
+            return
         if score is None:
             self._scores.clear()
             self.pending_evidence = None
@@ -315,6 +359,18 @@ class LivenessPreview:
         ):
             return None
         return self.last_check
+
+    def instruction(self, now):
+        # Informational quality feedback survives a new capture token while
+        # its single-face evidence remains fresh; it never authorizes a capture.
+        if (
+            self.sample is not None
+            and self.sample.reason == "face_too_small"
+            and self._last_capture is not None
+            and 0 <= now - self._last_capture <= self.MAX_AGE
+        ):
+            return "Move face closer"
+        return None
 
     def display_view(self, now):
         """Hold a completed label briefly; never use this view for authorization."""

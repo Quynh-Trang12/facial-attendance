@@ -489,6 +489,7 @@ class LiveWebcamApp:
         attendance_verification=None,
         runtime_trace=None,
         runtime_trace_path=None,
+        camera_source=None,
     ):
         import tkinter as tk
         from tkinter import ttk
@@ -498,6 +499,7 @@ class LiveWebcamApp:
         self._developer_mode = False
         self._source_name = source_name
         self._runtime_info = dict(runtime_info or {})
+        self._camera_source = camera_source
         self.runtime_trace = runtime_trace
         self._print_diagnostics = diagnostics
         self._completed_diagnostic = (
@@ -722,6 +724,26 @@ class LiveWebcamApp:
             ttk.Label(panel, textvariable=self.source_label).grid(
                 row=1, column=0, sticky="w", pady=(4, 10)
             )
+
+        if camera_source is not None:
+            camera_toolbar = ttk.Frame(panel)
+            camera_toolbar.grid(
+                row=1, column=0 if self._dashboard else 1,
+                columnspan=2 if self._dashboard else 1,
+                sticky="ew", pady=(0, 8),
+            )
+            ttk.Label(camera_toolbar, text="Camera:").pack(side="left")
+            self._camera_choice = tk.StringVar()
+            self._camera_selector = ttk.Combobox(
+                camera_toolbar, textvariable=self._camera_choice, width=27,
+            )
+            self._camera_selector.pack(side="left", padx=8, fill="x", expand=True)
+            self._camera_selector.bind("<<ComboboxSelected>>", self._select_camera)
+            self._camera_selector.bind("<Return>", self._select_camera)
+            ttk.Button(
+                camera_toolbar, text="Refresh", command=self._refresh_cameras,
+            ).pack(side="left")
+            self._refresh_cameras()
 
         viewport = self._preview_container = ttk.Frame(
             camera_parent,
@@ -971,6 +993,9 @@ class LiveWebcamApp:
                     "preview_aggregation": "median45-fixed-batch-v1"
                     if self.liveness_preview
                     else None,
+                    "minimum_face_area_fraction": getattr(
+                        released_liveness, "minimum_face_area_fraction", None
+                    ),
                     "preview_result_hold_s": self.liveness_preview.RESULT_HOLD_SECONDS
                     if self.liveness_preview
                     else None,
@@ -1160,6 +1185,33 @@ class LiveWebcamApp:
             self._toggle_debug()
 
     def start(self):
+        self.retry()
+
+    def _refresh_cameras(self):
+        self._camera_choices = self._camera_source.choices()
+        self._camera_selector.configure(values=list(self._camera_choices.values()))
+        self._camera_choice.set(self._camera_choices[self._camera_source.index])
+
+    def _select_camera(self, event=None):
+        value = self._camera_choice.get().strip()
+        index = next(
+            (key for key, label in self._camera_choices.items() if label == value),
+            None,
+        )
+        if index is None:
+            if not value.isdecimal():
+                self.hint.set("Select a camera or type a non-negative device index and press Enter.")
+                return
+            index = int(value)
+        if index == self._camera_source.index:
+            self.retry()
+            return
+        self._camera_source.index = index
+        self._runtime_info["camera_index"] = index
+        self._source_name = f"Webcam {index} • {self._runtime_info.get('face_detector', '')}"
+        self._refresh_cameras()
+        # Retry invalidates recognition, enrollment and attendance evidence before
+        # the capture worker releases the old device and opens the selected one.
         self.retry()
 
     def retry(self):
@@ -1794,7 +1846,7 @@ class LiveWebcamApp:
             else None,
             reason=type(completed.error).__name__
             if completed.error is not None
-            else prediction.get("error_code", "current")
+            else prediction.get("reason") or prediction.get("error_code", "current")
             if current
             else "stale_or_superseded",
             score=prediction.get("spoof_score"),
@@ -2064,6 +2116,9 @@ class LiveWebcamApp:
                 batch_frames=liveness_preview.MAX_FRAMES
                 if liveness_preview is not None
                 else 45,
+                liveness_instruction=liveness_preview.instruction(render_time)
+                if liveness_preview is not None
+                else None,
                 trained_liveness=liveness_preview is not None,
                 trained_emotion=self._trained_emotion_enabled,
                 score_error=sample is not None and sample.frame_status == "error",
@@ -2693,6 +2748,14 @@ def main(argv=None) -> int:
         default="cpu",
         help="Released YuNet device; CUDA requires optional ONNX Runtime GPU dependencies.",
     )
+    from .liveness_preview import MIN_FACE_AREA_FRACTION
+
+    parser.add_argument(
+        "--minimum-face-area-fraction",
+        type=float,
+        default=MIN_FACE_AREA_FRACTION,
+        help="Minimum face/source area ratio in [0,1]; 0 disables the size filter.",
+    )
     liveness_options = parser.add_mutually_exclusive_group()
     liveness_options.add_argument(
         "--liveness-checkpoint",
@@ -2852,6 +2915,8 @@ def main(argv=None) -> int:
             )
         liveness_checkpoint = LOCAL_LIVENESS_CHECKPOINT
 
+    if not 0 <= args.minimum_face_area_fraction <= 1:
+        parser.error("--minimum-face-area-fraction must be between 0 and 1.")
     if args.liveness_device == "cuda" and liveness_checkpoint is None:
         parser.error(
             "--liveness-device cuda requires the released liveness checkpoint."
@@ -2955,6 +3020,7 @@ def main(argv=None) -> int:
                 args.yunet_model,
                 device=args.liveness_device,
                 detector_device=args.detector_device,
+                minimum_face_area_fraction=args.minimum_face_area_fraction,
             )
         except (
             OSError,
@@ -2993,14 +3059,9 @@ def main(argv=None) -> int:
     except tk.TclError as error:
         parser.exit(1, f"Cannot open the webcam demo window: {error}\n")
 
-    def open_camera():
-        camera = cv2.VideoCapture(args.camera)
-        if hasattr(cv2, "CAP_PROP_BUFFERSIZE"):
-            try:
-                camera.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-            except (OSError, cv2.error):
-                pass  # Backends may ignore/reject this best-effort latency hint.
-        return camera
+    from .camera_source import CameraSource
+
+    open_camera = CameraSource(args.camera)
 
     factory = DemoCamera if args.demo_camera else open_camera
     source_name = (
@@ -3063,6 +3124,7 @@ def main(argv=None) -> int:
                 detector=detector,
                 diagnostics=args.diagnostics,
                 runtime_trace_path=runtime_trace_path,
+                camera_source=None if args.demo_camera else open_camera,
                 adapters=adapters,
                 liveness_trial=trial,
                 released_liveness=released_liveness,

@@ -158,15 +158,60 @@ class ReleasedPreviewTests(unittest.TestCase):
         self.assertIsNone(self.preview.display_view(5.3))
 
     def test_hold_uses_completion_time_and_is_not_extended_by_new_samples(self):
-        for index in range(45):
-            self.sample(index)
+        self.fill()
         self.preview.begin_batch()
-        for index in range(45, 69):
-            self.sample(index, timestamp=2.2 + (index - 44) * 0.1)
-        self.assertEqual(self.preview.display_view(2.2 + 24 * 0.1).decision, "live")
-        self.sample(69, timestamp=4.7)
-        self.assertIsNone(self.preview.display_view(4.7))
+        step = self.preview.RESULT_HOLD_SECONDS / 25
+        for offset in range(1, 25):
+            now = 2.2 + offset * step
+            self.sample(44 + offset, timestamp=now)
+            self.assertEqual(self.preview.display_view(now).decision, "live")
+        deadline = 2.2 + self.preview.RESULT_HOLD_SECONDS
+        self.sample(69, timestamp=deadline)
+        self.assertIsNone(self.preview.display_view(deadline))
         self.assertEqual(self.preview.collected_frames, 25)
+
+    def test_small_face_rejections_do_not_erase_valid_batch_progress(self):
+        rejected = {
+            "status": "uncertain",
+            "reason": "face_too_small",
+            "spoof_score": None,
+        }
+        for index in range(45):
+            self.sample(index * 2, prediction=rejected)
+            self.assertEqual(self.preview.collected_frames, index)
+            self.assertEqual(
+                self.preview.display_view(index * 0.1).decision, "uncertain"
+            )
+            self.sample(index * 2 + 1)
+            if index < 44:
+                self.assertEqual(self.preview.collected_frames, index + 1)
+                self.assertFalse(
+                    self.preview.live_decision_for(
+                        (1, index * 2 + 1), now=(index * 2 + 1) * 0.05
+                    )
+                )
+        self.assertEqual(self.preview.last_check.decision, "live")
+        self.assertEqual(self.preview.last_check.valid_frames, 45)
+        self.assertEqual(
+            self.preview.last_check_tokens, tuple((1, i * 2 + 1) for i in range(45))
+        )
+
+    def test_size_instruction_survives_next_capture_and_clears_on_valid_result(self):
+        self.sample(
+            0,
+            prediction={
+                "status": "uncertain",
+                "reason": "face_too_small",
+                "spoof_score": None,
+            },
+        )
+        self.preview.begin_batch()
+        self.assertEqual(self.preview.instruction(0.1), "Move face closer")
+        self.assertIsNone(self.preview.instruction(0.81))
+        self.sample(1)
+        self.assertIsNone(self.preview.instruction(0.1))
+        self.preview.clear()
+        self.assertIsNone(self.preview.instruction(0.1))
 
     def test_gap_and_expiry_discard_batch(self):
         self.fill()
@@ -219,6 +264,55 @@ class ReleasedPreviewTests(unittest.TestCase):
 
 
 class QualityDiagnosticsTests(unittest.TestCase):
+    def test_user_selected_face_area_rejects_smaller_crop_before_model(self):
+        import numpy as np
+
+        from facial_attendance.ui.dashboard import preview_results
+        from facial_attendance.ui.diagnostics import Diagnostics
+        from facial_attendance.ui.liveness_preview import MIN_FACE_AREA_FRACTION
+        from facial_attendance.ui.webcam_prototype import StubAdapters
+
+        model = ReleasedLiveness.__new__(ReleasedLiveness)
+        model.adapter = Mock()
+        model.provenance = {"threshold": THRESHOLD}
+        model.minimum_face_area_fraction = MIN_FACE_AREA_FRACTION
+        model._pose_source = None
+        frame = np.zeros((480, 640, 3), dtype=np.uint8)
+        for width, expected in ((167, "uncertain"), (168, "live"), (169, "live")):
+            with self.subTest(width=width):
+                model.adapter.reset_mock()
+                model.adapter.predict_face.return_value = dict(LIVE)
+                request = PrototypeController().begin_capture(
+                    frame, [(0, 0, width, 238)]
+                )
+                adapters = StubAdapters("Live match")
+                adapters.diagnostics = Diagnostics()
+                _, result = model.evaluate((request, adapters, False))
+                self.assertEqual(result["status"], expected)
+                if expected == "uncertain":
+                    model.adapter.predict_face.assert_not_called()
+                    self.assertEqual(result["reason"], "face_too_small")
+                    self.assertFalse(result["allow_attendance"])
+                    preview = LivenessPreview(THRESHOLD)
+                    preview.accept(
+                        (1, 1), request.bbox, 1.0, Envelope(ui_state="preview"), result
+                    )
+                    self.assertEqual(preview.collected_frames, 0)
+                    card = preview_results(
+                        Envelope(ui_state="preview"),
+                        None,
+                        None,
+                        scan=preview.view(1.0),
+                        trained_liveness=True,
+                        trained_emotion=False,
+                        liveness_instruction="Move face closer",
+                    )[1]
+                    self.assertEqual(
+                        (card.value, card.detail), ("uncertain", "Move face closer")
+                    )
+                else:
+                    model.adapter.predict_face.assert_called_once()
+
     def test_dark_bright_and_edge_metrics_preserve_model_prediction(self):
         import numpy as np
 
@@ -284,7 +378,11 @@ class ReleasedLivenessStartupTests(unittest.TestCase):
         )
         self.assertEqual(app.call_args.kwargs["runtime_info"]["liveness_device"], "CPU")
         released.assert_called_once_with(
-            checkpoint, "yunet.onnx", device="cpu", detector_device="cpu"
+            checkpoint,
+            "yunet.onnx",
+            device="cpu",
+            detector_device="cpu",
+            minimum_face_area_fraction=0.13015625,
         )
         self.assertTrue(trained.call_args.kwargs["crop_to_detector_box"])
         profile_store = app.call_args.kwargs["local_profile_store"]
@@ -320,6 +418,8 @@ class ReleasedLivenessStartupTests(unittest.TestCase):
                     self.assertEqual(
                         main(
                             [
+                                "--minimum-face-area-fraction",
+                                "0.10",
                                 "--local-workspace",
                                 "--face-checkpoint",
                                 "face.pt",
@@ -337,6 +437,9 @@ class ReleasedLivenessStartupTests(unittest.TestCase):
                         ),
                         0,
                     )
+                self.assertEqual(
+                    released.call_args.kwargs["minimum_face_area_fraction"], 0.10
+                )
                 info = app.call_args.kwargs["runtime_info"]
                 self.assertEqual(info["processing_device"], "CPU + CUDA")
                 self.assertEqual(info["liveness_device"], liveness.upper())
