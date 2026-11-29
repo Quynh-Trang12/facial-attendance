@@ -61,14 +61,21 @@ class RegistrationPoseTests(unittest.TestCase):
 
     def test_gentle_pitch_with_mouth_depth_matches_only_the_requested_direction(self):
         neutral = measure_pose(landmark_fixture(mouth_depth=20))
-        for pitch, direction in ((-8, (0, -1)), (8, (0, 1))):
+        for pitch, direction in (
+            (-8, (0, -1)),
+            (8, (0, 1)),
+            (-2, (0, -1)),
+            (2, (0, 1)),
+        ):
             with self.subTest(pitch=pitch):
                 pose = measure_pose(landmark_fixture(pitch=pitch, mouth_depth=20))
                 self.assertTrue(pose.matches(direction, neutral))
                 self.assertFalse(pose.matches((0, -direction[1]), neutral))
                 self.assertFalse(pose.matches((-1, 0), neutral))
                 self.assertFalse(pose.matches((1, 0), neutral))
-        for pitch in (-2, 0, 2):
+        # Sub-degree-to-one-degree drift stays below the calibrated ratio
+        # threshold; gentle two-degree tilts above must remain usable.
+        for pitch in (-1, 0, 1):
             with self.subTest(pitch=pitch):
                 pose = measure_pose(landmark_fixture(pitch=pitch, mouth_depth=20))
                 self.assertFalse(pose.matches((0, -1), neutral))
@@ -89,10 +96,24 @@ class RegistrationPoseTests(unittest.TestCase):
                         pose.matches(candidate, neutral), candidate == direction
                     )
 
+    def test_gentle_pitch_ratio_boundary_preserves_direction_and_yaw_guard(self):
+        neutral = FacePose(0, 0.5)
+        for sign in (-1, 1):
+            with self.subTest(sign=sign):
+                self.assertFalse(
+                    FacePose(0, 0.5 + sign * 0.008).matches((0, sign), neutral)
+                )
+                gentle = FacePose(0, 0.5 + sign * 0.010)
+                self.assertTrue(gentle.matches((0, sign), neutral))
+                self.assertFalse(gentle.matches((0, -sign), neutral))
+                self.assertFalse(
+                    FacePose(0.17, gentle.vertical).matches((0, sign), neutral)
+                )
+
     def test_small_neutral_movements_do_not_complete_directional_steps(self):
         neutral = measure_pose(landmark_fixture(mouth_depth=20))
         for yaw in (-2, 0, 2):
-            for pitch in (-2, 0, 2):
+            for pitch in (-1, 0, 1):
                 with self.subTest(yaw=yaw, pitch=pitch):
                     pose = measure_pose(
                         landmark_fixture(yaw=yaw, pitch=pitch, mouth_depth=20)
