@@ -2,7 +2,7 @@
 
 COS30082 group project integrating CNN face verification, trained anti-spoofing, Sad/Happy/Neutral expression recognition and webcam registration. Classification and metric-learning face models are compared using ROC/AUC. The source includes the selected inference checkpoints and face detector.
 
-The application is a coursework demonstration. Attendance writes require explicitly isolated test databases. Historical replay checks recorded recognition errors; current webcam error rates have not been remeasured. See [requirements, results and remaining verification limits](docs/requirements.md) before assessing submission completeness.
+The application is a coursework demonstration. Standard Mode provides verified daily check-in with a persistent list of names and arrival times. Historical replay checks recorded recognition errors; current webcam error rates have not been remeasured. See [requirements, results and remaining verification limits](docs/requirements.md) before assessing submission completeness.
 
 ## Project Tracker
 
@@ -51,13 +51,12 @@ Verify the detector locally with `python scripts/setup_sys05_yunet.py`. The adap
 
 ```sh
 PYTHONPATH=src python -m facial_attendance.ui.webcam_app \
-  --local-workspace --attendance --attendance-verification-test \
-  --attendance-auto-retry-test --attendance-auto-record-test \
+  --local-workspace --attendance \
   --camera 0 --detector yunet \
   --face-checkpoint artifacts/models/recognition/face-recognition-resnet18.pt \
   --emotion-checkpoint artifacts/models/emotion/best.pt \
-  --local-profile-db artifacts/attendance-verification-test/demo-box/profiles.sqlite3 \
-  --attendance-db artifacts/attendance-verification-test/demo-box/attendance.sqlite3 \
+  --local-profile-db artifacts/local-recognition/profiles-box.sqlite3 \
+  --attendance-db artifacts/attendance/check-ins.sqlite3 \
   --opencv-threads 1
 ```
 
@@ -69,13 +68,12 @@ PYTHONPATH=src python -m facial_attendance.ui.webcam_app \
 ```powershell
 $env:PYTHONPATH = "src"
 python -m facial_attendance.ui.webcam_app `
-  --local-workspace --attendance --attendance-verification-test `
-  --attendance-auto-retry-test --attendance-auto-record-test `
+  --local-workspace --attendance `
   --camera 0 --detector yunet `
   --face-checkpoint artifacts/models/recognition/face-recognition-resnet18.pt `
   --emotion-checkpoint artifacts/models/emotion/best.pt `
-  --local-profile-db artifacts/attendance-verification-test/demo-box/profiles.sqlite3 `
-  --attendance-db artifacts/attendance-verification-test/demo-box/attendance.sqlite3 `
+  --local-profile-db artifacts/local-recognition/profiles-box.sqlite3 `
+  --attendance-db artifacts/attendance/check-ins.sqlite3 `
   --opencv-threads 1
 ```
 
@@ -90,7 +88,7 @@ Use [Colab setup](docs/setup.md#google-colab-cpu-or-t4-gpu) and the module guide
 
 ## Walk through the app
 
-Registration is intentionally restricted to **Developer Mode** under the team's role design; **Standard Mode** serves recognition and attendance. Open **Developer Mode**, choose **Register new person**, enter a consenting participant's name and collect the five guided live references. Save the profile, return to **Standard Mode** and confirm its name and sampled expression. Start a session and retain a known live face continuously for automatic test attendance. Unknown, spoof, stale and multiple-face captures must not write a record. Repeated checks of the same person in one session must leave one row.
+Registration is intentionally restricted to **Developer Mode** under the team's role design; **Standard Mode** serves recognition and attendance. Open **Developer Mode**, choose **Register new person**, enter a consenting participant's name and collect the five guided live references. Save the profile, return to **Standard Mode** and confirm its name and sampled expression. Select **Check attendance** and keep one registered live face in view until the name and check-in time are confirmed. **Today’s check-ins** remains available after restart. Unknown, spoof, stale and multiple-face captures must not write a record. Repeated checks of the same person on the same local calendar day keep one row and show the original arrival time.
 
 The [full walkthrough](docs/attendance-demo.md#reviewer-walkthrough) covers rejection, camera interruptions, duplicate prevention and SQLite verification. Treat a wrong-person record as a failed check even if the application displays success. Square-crop profiles cannot be reused in this workspace; use a separate database and register fresh references.
 
