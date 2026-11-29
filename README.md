@@ -6,6 +6,10 @@ The tested final model uses **Sad=0, Happy=1, Neutral=2**, ResNet-18 and 224x224
 
 Facial recognition with emotion and liveness for COS30082.
 
+## Local emotion dataset cleaner
+
+The cleaner ranks training images for human review and exports a verified dataset revision. In blind review, the top-ranked sample yielded 29 confirmed exclusions in 50 reviews (58%), compared with 14 in 100 random reviews (14%). The final export applied 135 human-confirmed training exclusions. See the [cleaner README](docs/emotion-cleaning-pilot.md#results-and-evidence) and [before-and-after class counts](reports/emotion/cleaner-class-counts.csv).
+
 COS30082 group project combining face verification, anti-spoofing and emotion recognition. The first required application is webcam attendance with employee registration. The feature modules can later support workplace sentiment analysis or mental-health monitoring workflows.
 
 The repository contains the application scaffold, an explicit CPU/CUDA environment check, classification/pair loaders and an entry point for the assigned Kaggle competition. Authenticated Kaggle acquisition and classification/verification/training-pair loader checks pass on the assigned dataset. Face models, model-training pipelines, registration and the webcam UI remain to be implemented.

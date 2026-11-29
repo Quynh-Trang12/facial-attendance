@@ -1,0 +1,10 @@
+split,label,model_id,before,after,excluded
+train,sad,0,3581,3512,69
+train,happy,1,5541,5501,40
+train,neutral,2,3781,3755,26
+val,sad,0,890,890,0
+val,happy,1,1384,1384,0
+val,neutral,2,943,943,0
+test,sad,0,1186,1186,0
+test,happy,1,1749,1749,0
+test,neutral,2,1198,1198,0
