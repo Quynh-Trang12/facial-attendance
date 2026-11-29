@@ -47,7 +47,7 @@ Modify the launch command above; append options to the same command before runni
 | Another test gallery/session store | Change both database paths to separate files below `artifacts/attendance-verification-test/`. |
 | Model or detector location | Change `--face-checkpoint PATH` / `--emotion-checkpoint PATH`; add `--liveness-checkpoint PATH` or `--yunet-model PATH`. The selected release checksums still apply. |
 | GPU liveness / detection | Add `--liveness-device cuda` and/or `--detector-device cuda`; see [CUDA setup](#cpu-and-cuda-execution). |
-| Minimum face size | Add `--minimum-face-area-fraction 0.10` for 10% of frame area, or `0` to disable. Default: `0.13015625`. Restart after changing it. |
+| Minimum face size | Add `--minimum-face-area-fraction 0.10` for 10% of frame area, or `0` to disable. Default: `0.0875` (8.75% of frame area, equivalent to 128 x 210 pixels in a 640 x 480 frame). Restart after changing it. |
 | Console performance counters | Add `--diagnostics`. Developer Mode separately controls the review window. |
 | Trace location / disable tracing | Add `--runtime-trace-db PATH` **or** `--no-runtime-trace`. |
 

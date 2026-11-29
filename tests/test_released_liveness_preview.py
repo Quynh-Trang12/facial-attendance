@@ -278,12 +278,12 @@ class QualityDiagnosticsTests(unittest.TestCase):
         model.minimum_face_area_fraction = MIN_FACE_AREA_FRACTION
         model._pose_source = None
         frame = np.zeros((480, 640, 3), dtype=np.uint8)
-        for width, expected in ((167, "uncertain"), (168, "live"), (169, "live")):
+        for width, expected in ((127, "uncertain"), (128, "live"), (129, "live")):
             with self.subTest(width=width):
                 model.adapter.reset_mock()
                 model.adapter.predict_face.return_value = dict(LIVE)
                 request = PrototypeController().begin_capture(
-                    frame, [(0, 0, width, 238)]
+                    frame, [(0, 0, width, 210)]
                 )
                 adapters = StubAdapters("Live match")
                 adapters.diagnostics = Diagnostics()
@@ -382,7 +382,7 @@ class ReleasedLivenessStartupTests(unittest.TestCase):
             "yunet.onnx",
             device="cpu",
             detector_device="cpu",
-            minimum_face_area_fraction=0.13015625,
+            minimum_face_area_fraction=0.0875,
         )
         self.assertTrue(trained.call_args.kwargs["crop_to_detector_box"])
         profile_store = app.call_args.kwargs["local_profile_store"]

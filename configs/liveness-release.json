@@ -107,8 +107,8 @@
       "delivery_path": "README.md"
     },
     "docs/architecture.md": {
-      "sha256": "5a07a7d3ead07606954d3e6bd786d1cab93c367cf2189d83fee7407acbab1a79",
-      "bytes": 8272,
+      "sha256": "880bee2e47fd5a68852e3d4dd734f76138ea638c5cd00e5005b15c16967df522",
+      "bytes": 8801,
       "delivery_path": "docs/architecture.md"
     },
     "docs/data-loading.md": {
@@ -252,8 +252,8 @@
       "delivery_path": "notebooks/liveness-training-and-evaluation.ipynb"
     },
     "data/README.md": {
-      "sha256": "f96cab34b0f2609b31cfd08e68357872926e0aa201cde098da5563e776c3356c",
-      "bytes": 4439,
+      "sha256": "0190ca8cdc86e7c383d011e03ce8f6959980e0a2a6732c5ef2e7c45be695c2a4",
+      "bytes": 6702,
       "delivery_path": "data/README.md"
     },
     "notebooks/liveness-data-preparation-and-audit.ipynb": {
@@ -1742,7 +1742,7 @@
       "delivery_path": "artifacts/detectors/yunet-source.json"
     }
   },
-  "bytes": 1932024958,
+  "bytes": 1932027750,
   "scope": "AENet training, validation, evaluation and integration with fixed split assignments",
   "crop_recipe": "celeba-spoof-client-integer-coordinates-ratio-first-v1",
   "submission": {
@@ -7826,6 +7826,19 @@
           "after": "dd5f92d95f26bb2e649a65e3914c9968630bcd2d9daa4c9d9381abb638191292"
         }
       }
+    },
+    {
+      "id": "submission-documentation-and-checks-20261129",
+      "scope": "Refresh active distribution fingerprints after the architecture/storage documentation cleanup and behavior-preserving source formatting. Historical experiment receipts and model/data hashes remain unchanged. No training-resume compatibility is asserted.",
+      "before_files": {
+        "docs/architecture.md": "5a07a7d3ead07606954d3e6bd786d1cab93c367cf2189d83fee7407acbab1a79",
+        "data/README.md": "f96cab34b0f2609b31cfd08e68357872926e0aa201cde098da5563e776c3356c"
+      },
+      "after_files": {
+        "docs/architecture.md": "880bee2e47fd5a68852e3d4dd734f76138ea638c5cd00e5005b15c16967df522",
+        "data/README.md": "0190ca8cdc86e7c383d011e03ce8f6959980e0a2a6732c5ef2e7c45be695c2a4"
+      },
+      "scopes": []
     }
   ],
   "current_package_verification": "evidence/liveness/package-refactor/verification.json",

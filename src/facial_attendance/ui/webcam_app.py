@@ -728,20 +728,26 @@ class LiveWebcamApp:
         if camera_source is not None:
             camera_toolbar = ttk.Frame(panel)
             camera_toolbar.grid(
-                row=1, column=0 if self._dashboard else 1,
+                row=1,
+                column=0 if self._dashboard else 1,
                 columnspan=2 if self._dashboard else 1,
-                sticky="ew", pady=(0, 8),
+                sticky="ew",
+                pady=(0, 8),
             )
             ttk.Label(camera_toolbar, text="Camera:").pack(side="left")
             self._camera_choice = tk.StringVar()
             self._camera_selector = ttk.Combobox(
-                camera_toolbar, textvariable=self._camera_choice, width=27,
+                camera_toolbar,
+                textvariable=self._camera_choice,
+                width=27,
             )
             self._camera_selector.pack(side="left", padx=8, fill="x", expand=True)
             self._camera_selector.bind("<<ComboboxSelected>>", self._select_camera)
             self._camera_selector.bind("<Return>", self._select_camera)
             ttk.Button(
-                camera_toolbar, text="Refresh", command=self._refresh_cameras,
+                camera_toolbar,
+                text="Refresh",
+                command=self._refresh_cameras,
             ).pack(side="left")
             self._refresh_cameras()
 
@@ -1200,7 +1206,9 @@ class LiveWebcamApp:
         )
         if index is None:
             if not value.isdecimal():
-                self.hint.set("Select a camera or type a non-negative device index and press Enter.")
+                self.hint.set(
+                    "Select a camera or type a non-negative device index and press Enter."
+                )
                 return
             index = int(value)
         if index == self._camera_source.index:
@@ -1208,7 +1216,9 @@ class LiveWebcamApp:
             return
         self._camera_source.index = index
         self._runtime_info["camera_index"] = index
-        self._source_name = f"Webcam {index} • {self._runtime_info.get('face_detector', '')}"
+        self._source_name = (
+            f"Webcam {index} • {self._runtime_info.get('face_detector', '')}"
+        )
         self._refresh_cameras()
         # Retry invalidates recognition, enrollment and attendance evidence before
         # the capture worker releases the old device and opens the selected one.
