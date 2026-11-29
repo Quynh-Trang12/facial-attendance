@@ -12,6 +12,6 @@ This document supplies owner evidence, not a reviewer verdict. Reviewer: Vy. Ear
 | EMO-04.3 | Executed results notebook, confusion figures and held-out JSON | Independently inspect curves, per-class results and reload evidence |
 | EMO-04.4 | Final limitations record; user error review did not change labels or remove test mistakes | Record actual findings and required fixes; no final reviewer retest claimed |
 | EMO-04.5 | Inference code, mapping/config, checkpoint URL+hash | Reproduce inference/evaluation on the same files |
-| UI-04.7 | Adapter and controller example; owner standalone checks | Test with GUI owner on the shared application; pending |
+| UI-04.7 | [Shared ResNet adapter](../src/facial_attendance/emotion/resnet_inference.py), [app walkthrough and verification](attendance-demo.md), and standalone owner checks | Integration is implemented; independently verify the final shared workflow and record remaining physical cases |
 
-Do not copy historical reviewer confirmations onto the new configuration. Do not overwrite reviewer-written evidence or mark integrated scenarios complete from a standalone test. Proposed Sheet updates should replace only owner evidence with final GitHub links after publication; reviewer fields and dates require their own evidence.
+Do not copy historical reviewer confirmations onto the new configuration. Do not overwrite reviewer-written evidence or mark integrated scenarios complete from a standalone test. Tracker status must be checked in the Project Tracker; this checklist does not establish that a Sheet update or independent review is complete. Reviewer fields and dates require their own evidence.

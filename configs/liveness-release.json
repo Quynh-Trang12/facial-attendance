@@ -1,10 +1,10 @@
 {
   "schema": "liveness-training-release-v1",
   "files": {
-    "configs/project.toml": {
+    "configs/paths.toml": {
       "sha256": "dc20f7b685d56aa82aef69e9e88aa876bc25d7cbddd92e7694f3aa0167b9ac3e",
       "bytes": 963,
-      "delivery_path": "configs/project.toml"
+      "delivery_path": "configs/paths.toml"
     },
     ".python-version": {
       "sha256": "2d82946ffb2ecf549699ebb86ecbbe663bbc19d53c49c681a1a425f003f80ddb",
@@ -92,8 +92,8 @@
       "delivery_path": ".github/workflows/checks.yml"
     },
     ".github/workflows/commit-attribution.yml": {
-      "sha256": "5687ae9154c2962bd939a0331209519a6cd93cff5c0ace39bbba423ff159685e",
-      "bytes": 3474,
+      "sha256": "8fc7134694a526babc5ec6e8e8158d98ccee3936eb9c459d65d4c437e4df93d5",
+      "bytes": 3575,
       "delivery_path": ".github/workflows/commit-attribution.yml"
     },
     ".gitignore": {
@@ -107,13 +107,13 @@
       "delivery_path": "README.md"
     },
     "docs/architecture.md": {
-      "sha256": "a36371f864c0b27ef5e1b0d5a96aeaa6ce2235517121a77129ee996ade10e277",
-      "bytes": 8276,
+      "sha256": "d5b962d402bdbb56a7aacb630932a18d610eebb8ca2d07f6ffa860d3e2e1a1db",
+      "bytes": 8976,
       "delivery_path": "docs/architecture.md"
     },
     "docs/data-loading.md": {
-      "sha256": "00be4746cd7f996ce7150ef80bcce6eaf40a371e6ffa254fa9685370475be78d",
-      "bytes": 14138,
+      "sha256": "f452883b60f52db7c2215adc4cbc212ee178a5ce6ee6413eaa68a080ea9657b7",
+      "bytes": 14134,
       "delivery_path": "docs/data-loading.md"
     },
     "docs/liveness-data-preparation-and-audit.md": {
@@ -122,8 +122,8 @@
       "delivery_path": "docs/liveness-data-preparation-and-audit.md"
     },
     "docs/liveness-training-and-evaluation.md": {
-      "sha256": "f15e81b612891ef59f10e82ef422c8d35330e5a5c291d0cfadcf1c8610be3606",
-      "bytes": 17346,
+      "sha256": "2d253579db5d7321d1e025ef181d3b37e1c3cc62ef876b20f9f14130f08e5ee2",
+      "bytes": 17466,
       "delivery_path": "docs/liveness-training-and-evaluation.md"
     },
     "docs/reference/project-brief.pdf": {
@@ -132,13 +132,13 @@
       "delivery_path": "docs/reference/project-brief.pdf"
     },
     "docs/requirements.md": {
-      "sha256": "16f6f222e3c4f9877668d4adf1ab22f1f419769e54d6f5b7d96f4bc4dfb61977",
-      "bytes": 9562,
+      "sha256": "7a599d5a1165edd7e299b3061d014f6c5a5ca5d410bed8cd0b10fcc83eed835f",
+      "bytes": 1937,
       "delivery_path": "docs/requirements.md"
     },
     "docs/setup.md": {
-      "sha256": "945953ba623f1eb68f4583cde66e5f4f24f574de80b5bade136d18eb168e5fe3",
-      "bytes": 14065,
+      "sha256": "88836c12f41c350e3572dd1d59aac81f89d240c3ae2564dbe56a3a58f09f4e87",
+      "bytes": 14528,
       "delivery_path": "docs/setup.md"
     },
     "pyproject.toml": {
@@ -162,8 +162,8 @@
       "delivery_path": "scripts/check_environment.py"
     },
     "scripts/check_face_data.py": {
-      "sha256": "558b84263bcf3f86772b6c9943bb672e323feec1d92520e1dab118547ffd5a1b",
-      "bytes": 14172,
+      "sha256": "c97c810927ece8c244b5f21687cefb3bfd8331acd4f15fc17cffc1669043552d",
+      "bytes": 14170,
       "delivery_path": "scripts/check_face_data.py"
     },
     "scripts/liveness_training_health.py": {
@@ -172,13 +172,13 @@
       "delivery_path": "scripts/liveness_training_health.py"
     },
     "scripts/run_liveness_comparison.py": {
-      "sha256": "e416d168510207d269c58d78b8d8b3e441459919634983fcf1bedbab48da6990",
-      "bytes": 37926,
+      "sha256": "9029eea535354129e1dce3107dedb9d3ec4d607035555ba11ec89e0863b83904",
+      "bytes": 37924,
       "delivery_path": "scripts/run_liveness_comparison.py"
     },
     "src/facial_attendance/__init__.py": {
-      "sha256": "b5ce45acf9fcd5bb33c84f40bfc73924f81e3dce7eae082344b9647cfe8190c6",
-      "bytes": 85,
+      "sha256": "e62deef7d7ee090ffd4fca6f7bbd82be7fab6cf3096d33efdc85683bf073153a",
+      "bytes": 86,
       "delivery_path": "src/facial_attendance/__init__.py"
     },
     "src/facial_attendance/config.py": {
@@ -187,13 +187,13 @@
       "delivery_path": "src/facial_attendance/config.py"
     },
     "src/facial_attendance/emotion/__init__.py": {
-      "sha256": "0e4d4046421d71cce3a9ed470f8c3078a3caa70734168a482c7503f983a231e7",
-      "bytes": 76,
+      "sha256": "731971a3bc92bd580e13c001bbaf9de7849c5e6f6a0d4bade8afa7a897c471bb",
+      "bytes": 77,
       "delivery_path": "src/facial_attendance/emotion/__init__.py"
     },
     "src/facial_attendance/environment.py": {
-      "sha256": "6521a8b2476ea7c6a89b560fc4ac4b20d407be2d7adb72307295d4c90a8434f8",
-      "bytes": 8052,
+      "sha256": "2f0a835733ae5aa08486943a47e457046b41e6d66765d14ddc8211ca589b50e2",
+      "bytes": 8050,
       "delivery_path": "src/facial_attendance/environment.py"
     },
     "src/facial_attendance/liveness/__init__.py": {
@@ -207,8 +207,8 @@
       "delivery_path": "src/facial_attendance/liveness/dataset_files.py"
     },
     "src/facial_attendance/recognition/__init__.py": {
-      "sha256": "56e9390700a9cf78a00c3544cb9b895d74c92217982c7b595aabe49ca487a1ac",
-      "bytes": 75,
+      "sha256": "37fbd2b9b8f7b351b686ffb200603d31c21a52fffe1779ea4685887b7151c20f",
+      "bytes": 76,
       "delivery_path": "src/facial_attendance/recognition/__init__.py"
     },
     "src/facial_attendance/recognition/data_loader.py": {
@@ -227,13 +227,13 @@
       "delivery_path": "src/facial_attendance/runtime_checks.py"
     },
     "src/facial_attendance/ui/__init__.py": {
-      "sha256": "bf73df8d35c08c671b420a8ee52b2e708379d8f1e4144eaa68aa9cf823e0c5d5",
-      "bytes": 71,
+      "sha256": "83793440415a92f926dcc4665a13d710785a9dcab7ea8a2505c34ea2aeb4313e",
+      "bytes": 72,
       "delivery_path": "src/facial_attendance/ui/__init__.py"
     },
     "tests/test_config.py": {
-      "sha256": "365c93a2b18cecb873d83ea6fb2e36e4c803f34b0234de886557c42243b50487",
-      "bytes": 5095,
+      "sha256": "1d5ca63edb5185d873d9c61b6fcc4d363d5e7184af2ce83bc9fafdd4b0cc3d46",
+      "bytes": 5091,
       "delivery_path": "tests/test_config.py"
     },
     "tests/test_runtime.py": {
@@ -252,8 +252,8 @@
       "delivery_path": "notebooks/liveness-training-and-evaluation.ipynb"
     },
     "data/README.md": {
-      "sha256": "f96cab34b0f2609b31cfd08e68357872926e0aa201cde098da5563e776c3356c",
-      "bytes": 4439,
+      "sha256": "0190ca8cdc86e7c383d011e03ce8f6959980e0a2a6732c5ef2e7c45be695c2a4",
+      "bytes": 6702,
       "delivery_path": "data/README.md"
     },
     "notebooks/liveness-data-preparation-and-audit.ipynb": {
@@ -982,8 +982,8 @@
       "delivery_path": "tests/test_notebook_runtime.py"
     },
     "scripts/stage_liveness_training_runtime.py": {
-      "sha256": "38d2e7d6e28c9fbe62fa829bedf69b25ae161368c91dc7374b82a91acc26d996",
-      "bytes": 45318,
+      "sha256": "23d5a0cf65cb26eb07b339b1199d11965351e7cc7f3c7e47a6ae5a31e62b2fa9",
+      "bytes": 45316,
       "delivery_path": "scripts/stage_liveness_training_runtime.py"
     },
     "scripts/supervise_liveness_training_process.py": {
@@ -1127,8 +1127,8 @@
       "delivery_path": "evidence/liveness/crop-review/review-batch-20261126-v1/page-05.png"
     },
     "scripts/audit/audit_liveness_inventory.py": {
-      "sha256": "8a119a016bf526a3907d2ed6e601fa25c580921a23a27ed57ad6395e5881391a",
-      "bytes": 6704,
+      "sha256": "2b76e7578202b9a61f19b2563ca60be2575b8316a52e68ccd71819fe95c7521f",
+      "bytes": 6702,
       "delivery_path": "scripts/audit/audit_liveness_inventory.py"
     },
     "scripts/audit/audit_liveness_selection.py": {
@@ -1292,8 +1292,8 @@
       "delivery_path": "src/facial_attendance/liveness/datasets/data_contract.py"
     },
     "src/facial_attendance/liveness/models/face_detector.py": {
-      "sha256": "37699f8044e194d222471140bf6d3d12212a1a85a22c5aad0b39d1006dcb6056",
-      "bytes": 3463,
+      "sha256": "be7621c2bc9354197fe983732a7575ebb5d928b6046dcb2529b970f8ed985e21",
+      "bytes": 3773,
       "delivery_path": "src/facial_attendance/liveness/models/face_detector.py"
     },
     "src/facial_attendance/liveness/training/validation.py": {
@@ -1622,13 +1622,13 @@
       "delivery_path": "tests/liveness/test_liveness_quality.py"
     },
     "tests/liveness/test_liveness_runtime_staging.py": {
-      "sha256": "80ed7e40d81fb33e7571bbc9412de3fa4132985944281837edb7201ce4239a79",
-      "bytes": 41466,
+      "sha256": "7a8966cbf0e400d7d7e6b1f7e610163af8cacca2a8d54c5b782f6302fc862db8",
+      "bytes": 41458,
       "delivery_path": "tests/liveness/test_liveness_runtime_staging.py"
     },
     "tests/liveness/test_liveness_checkpoint_selection.py": {
-      "sha256": "42c418bce67ac9bd3c737ef483214c67df53fafcb0addb76601686f321f8796b",
-      "bytes": 20641,
+      "sha256": "dd5f92d95f26bb2e649a65e3914c9968630bcd2d9daa4c9d9381abb638191292",
+      "bytes": 20637,
       "delivery_path": "tests/liveness/test_liveness_checkpoint_selection.py"
     },
     "tests/liveness/test_liveness_public_test_workflow.py": {
@@ -1742,7 +1742,7 @@
       "delivery_path": "artifacts/detectors/yunet-source.json"
     }
   },
-  "bytes": 1932031619,
+  "bytes": 1932027925,
   "scope": "AENet training, validation, evaluation and integration with fixed split assignments",
   "crop_recipe": "celeba-spoof-client-integer-coordinates-ratio-first-v1",
   "submission": {
@@ -1753,7 +1753,7 @@
       ".python-version",
       "README.md",
       "configs/liveness-release.json",
-      "configs/project.toml",
+      "configs/paths.toml",
       "data/README.md",
       "docs/architecture.md",
       "docs/data-loading.md",
@@ -7682,6 +7682,174 @@
           }
         }
       ]
+    },
+    {
+      "id": "shared-paths-config-rename-20261129",
+      "scope": "Rename shared storage configuration without changing its contents or model settings. Update default paths, notebooks, tests and documentation. Refresh active source-distribution checksums after documentation organization; original training/model/data receipts remain unchanged. This metadata update alone does not establish training-resume compatibility.",
+      "before_files": {
+        "configs/project.toml": "dc20f7b685d56aa82aef69e9e88aa876bc25d7cbddd92e7694f3aa0167b9ac3e",
+        "src/facial_attendance/environment.py": "6521a8b2476ea7c6a89b560fc4ac4b20d407be2d7adb72307295d4c90a8434f8",
+        "src/facial_attendance/ui/webcam_app.py": "bc5f550000b09ac14ffb5a89e5f4307e1955d7b16877bd705a00d813dedf66cf",
+        "scripts/audit_face_data.py": "672a520374573b733c7bb8579b280eb50840353b1cb270065d85a13501429093",
+        "scripts/check_face_data.py": "558b84263bcf3f86772b6c9943bb672e323feec1d92520e1dab118547ffd5a1b",
+        "scripts/export_face_embeddings.py": "65641f6133fa3ab2a4f5bc4e3108e73e1a645bbbe8d43cfc04bf9fad763892f1",
+        "scripts/prepare_emotion_data.py": "1a377261b180df016fb5bcc4f7be768b60636beb785547a35e5962c594f86356",
+        "scripts/prepare_emotion_sixclass.py": "08a24c74e512d8b8d1d5b1ccb1a72008bb45e81ceb14cab2e4129c056685d54b",
+        "scripts/run_liveness_comparison.py": "e416d168510207d269c58d78b8d8b3e441459919634983fcf1bedbab48da6990",
+        "scripts/stage_liveness_training_runtime.py": "38d2e7d6e28c9fbe62fa829bedf69b25ae161368c91dc7374b82a91acc26d996",
+        "scripts/train_classification.py": "c18e7bc936c63f58724743911752fea36c0a90d8fcf5c6f10f9b4e410ad95d56",
+        "scripts/train_metric.py": "1e473cf274e3908ce7b4f3f4825f375a1ada3a861b9e5e5fcb4a3f80679f7209",
+        "scripts/audit/audit_liveness_inventory.py": "8a119a016bf526a3907d2ed6e601fa25c580921a23a27ed57ad6395e5881391a",
+        "tests/test_classification_training.py": "1129041e6178dcec6f0f0edef2f9fafc2872c9a8e19e29ae739388cacc077abf",
+        "tests/test_config.py": "365c93a2b18cecb873d83ea6fb2e36e4c803f34b0234de886557c42243b50487",
+        "tests/liveness/test_liveness_checkpoint_selection.py": "42c418bce67ac9bd3c737ef483214c67df53fafcb0addb76601686f321f8796b",
+        "tests/liveness/test_liveness_runtime_staging.py": "80ed7e40d81fb33e7571bbc9412de3fa4132985944281837edb7201ce4239a79",
+        "notebooks/emotion_eda.ipynb": "2057e2533b1dd160535253732cef6eee91f5a84405b59b419086d13992b6ecaf",
+        "docs/architecture.md": "a36371f864c0b27ef5e1b0d5a96aeaa6ce2235517121a77129ee996ade10e277",
+        "docs/data-loading.md": "00be4746cd7f996ce7150ef80bcce6eaf40a371e6ffa254fa9685370475be78d",
+        "docs/emotion-3class.md": "f9525905e6a5388f12c0d7ff8e5842765c3b6930e628a88b23b3f246c7357bef",
+        "docs/emotion-data.md": "38abc9e4d4da43b1a7e59679fa52ca6b2a9ce80ff466f782f13bcfd5d0ddabb6",
+        "docs/emotion-sixclass.md": "ee3781add3fa4ccf36860790e9befdf8ec7dcd0028211a9c2d219364e5bd571b",
+        "docs/liveness-training-and-evaluation.md": "d0ea1953ac5b6d5324ceb4d76c622fc896793e49a00dd8b562ebc58656c6af3d",
+        "docs/setup.md": "cb9e5112749331434a9f21812995037a915e4c17a5cba9052eb0b2f4cd30e248",
+        "data/README.md": "f96cab34b0f2609b31cfd08e68357872926e0aa201cde098da5563e776c3356c",
+        "configs/README.md": "9f2a57f68029a24d39ca1e5b8ec3af04b5e7064e748c76aaee94946a30f3d194"
+      },
+      "after_files": {
+        "configs/paths.toml": "dc20f7b685d56aa82aef69e9e88aa876bc25d7cbddd92e7694f3aa0167b9ac3e",
+        "src/facial_attendance/environment.py": "2f0a835733ae5aa08486943a47e457046b41e6d66765d14ddc8211ca589b50e2",
+        "src/facial_attendance/ui/webcam_app.py": "e1388ec6465c015b645853cb8da7d6aae929fb06df1f64305e3700108b698866",
+        "scripts/audit_face_data.py": "0aa78878a8914131ea77314b3bde17825c6818dcfc03350c331d582eb2dc26e6",
+        "scripts/check_face_data.py": "c97c810927ece8c244b5f21687cefb3bfd8331acd4f15fc17cffc1669043552d",
+        "scripts/export_face_embeddings.py": "38abfdf7f21c5765f801dac3dc8658a072b1dabb29afaee65c80fd39dd95b724",
+        "scripts/prepare_emotion_data.py": "6e65070e003be47edbf9352a58d708dfa10e5151f0b1b2321e29b757175618d3",
+        "scripts/prepare_emotion_sixclass.py": "8b7ca1b0bb748722821c9e5ba6b734757ac4aecf5bcac2dd6119cd5050df3532",
+        "scripts/run_liveness_comparison.py": "9029eea535354129e1dce3107dedb9d3ec4d607035555ba11ec89e0863b83904",
+        "scripts/stage_liveness_training_runtime.py": "23d5a0cf65cb26eb07b339b1199d11965351e7cc7f3c7e47a6ae5a31e62b2fa9",
+        "scripts/train_classification.py": "9447e2c8de2d1d51e7088d0a01db5d2b2b5a659106e5924525237412848bb112",
+        "scripts/train_metric.py": "61a1596fe4d073884145e6b4b638752f5e27c80721f53ab56479f6d542ca1540",
+        "scripts/audit/audit_liveness_inventory.py": "2b76e7578202b9a61f19b2563ca60be2575b8316a52e68ccd71819fe95c7521f",
+        "tests/test_classification_training.py": "bda9b71eca7d55f6dc822a632fef23733920d097bea87d8f2f13d31582e75cd1",
+        "tests/test_config.py": "1d5ca63edb5185d873d9c61b6fcc4d363d5e7184af2ce83bc9fafdd4b0cc3d46",
+        "tests/liveness/test_liveness_checkpoint_selection.py": "dd5f92d95f26bb2e649a65e3914c9968630bcd2d9daa4c9d9381abb638191292",
+        "tests/liveness/test_liveness_runtime_staging.py": "7a8966cbf0e400d7d7e6b1f7e610163af8cacca2a8d54c5b782f6302fc862db8",
+        "notebooks/emotion_eda.ipynb": "85b24c0b4cf6eb7684d999259c4a7544b092a4df4c0a6082b424c80a3ea52953",
+        "docs/architecture.md": "5a07a7d3ead07606954d3e6bd786d1cab93c367cf2189d83fee7407acbab1a79",
+        "docs/data-loading.md": "f452883b60f52db7c2215adc4cbc212ee178a5ce6ee6413eaa68a080ea9657b7",
+        "docs/emotion-3class.md": "6520385b94f6e1054570e55eb0504a1f1879083116f1a55a10e3111f5bc111a4",
+        "docs/emotion-data.md": "51e98e086a6d822ae52d77d5d0303ee5294a7eaba58080098ec535b3a8156df3",
+        "docs/emotion-sixclass.md": "9c81a5480f433d82fd112e7e12574096cae03ea8fa424e3b69bf12b9f32c2f86",
+        "docs/liveness-training-and-evaluation.md": "2d253579db5d7321d1e025ef181d3b37e1c3cc62ef876b20f9f14130f08e5ee2",
+        "docs/setup.md": "88836c12f41c350e3572dd1d59aac81f89d240c3ae2564dbe56a3a58f09f4e87",
+        "data/README.md": "b4fa32190497ba947e788455a0fb122114831972fd12013e55c7d0381d75b51c",
+        "configs/README.md": "806d655533e7c195365baf68dae5b71e6d33706bcdf285f40c1cd8d49dd4d3cf"
+      },
+      "relocations": {
+        "configs/project.toml": "configs/paths.toml"
+      },
+      "scopes": [],
+      "source_distribution_refresh": {
+        ".github/workflows/commit-attribution.yml": {
+          "before": "5687ae9154c2962bd939a0331209519a6cd93cff5c0ace39bbba423ff159685e",
+          "after": "8fc7134694a526babc5ec6e8e8158d98ccee3936eb9c459d65d4c437e4df93d5"
+        },
+        "docs/architecture.md": {
+          "before": "a36371f864c0b27ef5e1b0d5a96aeaa6ce2235517121a77129ee996ade10e277",
+          "after": "5a07a7d3ead07606954d3e6bd786d1cab93c367cf2189d83fee7407acbab1a79"
+        },
+        "docs/data-loading.md": {
+          "before": "00be4746cd7f996ce7150ef80bcce6eaf40a371e6ffa254fa9685370475be78d",
+          "after": "f452883b60f52db7c2215adc4cbc212ee178a5ce6ee6413eaa68a080ea9657b7"
+        },
+        "docs/liveness-training-and-evaluation.md": {
+          "before": "f15e81b612891ef59f10e82ef422c8d35330e5a5c291d0cfadcf1c8610be3606",
+          "after": "2d253579db5d7321d1e025ef181d3b37e1c3cc62ef876b20f9f14130f08e5ee2"
+        },
+        "docs/requirements.md": {
+          "before": "16f6f222e3c4f9877668d4adf1ab22f1f419769e54d6f5b7d96f4bc4dfb61977",
+          "after": "7a599d5a1165edd7e299b3061d014f6c5a5ca5d410bed8cd0b10fcc83eed835f"
+        },
+        "docs/setup.md": {
+          "before": "945953ba623f1eb68f4583cde66e5f4f24f574de80b5bade136d18eb168e5fe3",
+          "after": "88836c12f41c350e3572dd1d59aac81f89d240c3ae2564dbe56a3a58f09f4e87"
+        },
+        "scripts/check_face_data.py": {
+          "before": "558b84263bcf3f86772b6c9943bb672e323feec1d92520e1dab118547ffd5a1b",
+          "after": "c97c810927ece8c244b5f21687cefb3bfd8331acd4f15fc17cffc1669043552d"
+        },
+        "scripts/run_liveness_comparison.py": {
+          "before": "e416d168510207d269c58d78b8d8b3e441459919634983fcf1bedbab48da6990",
+          "after": "9029eea535354129e1dce3107dedb9d3ec4d607035555ba11ec89e0863b83904"
+        },
+        "src/facial_attendance/__init__.py": {
+          "before": "b5ce45acf9fcd5bb33c84f40bfc73924f81e3dce7eae082344b9647cfe8190c6",
+          "after": "e62deef7d7ee090ffd4fca6f7bbd82be7fab6cf3096d33efdc85683bf073153a"
+        },
+        "src/facial_attendance/emotion/__init__.py": {
+          "before": "0e4d4046421d71cce3a9ed470f8c3078a3caa70734168a482c7503f983a231e7",
+          "after": "731971a3bc92bd580e13c001bbaf9de7849c5e6f6a0d4bade8afa7a897c471bb"
+        },
+        "src/facial_attendance/environment.py": {
+          "before": "6521a8b2476ea7c6a89b560fc4ac4b20d407be2d7adb72307295d4c90a8434f8",
+          "after": "2f0a835733ae5aa08486943a47e457046b41e6d66765d14ddc8211ca589b50e2"
+        },
+        "src/facial_attendance/recognition/__init__.py": {
+          "before": "56e9390700a9cf78a00c3544cb9b895d74c92217982c7b595aabe49ca487a1ac",
+          "after": "37fbd2b9b8f7b351b686ffb200603d31c21a52fffe1779ea4685887b7151c20f"
+        },
+        "src/facial_attendance/ui/__init__.py": {
+          "before": "bf73df8d35c08c671b420a8ee52b2e708379d8f1e4144eaa68aa9cf823e0c5d5",
+          "after": "83793440415a92f926dcc4665a13d710785a9dcab7ea8a2505c34ea2aeb4313e"
+        },
+        "tests/test_config.py": {
+          "before": "365c93a2b18cecb873d83ea6fb2e36e4c803f34b0234de886557c42243b50487",
+          "after": "1d5ca63edb5185d873d9c61b6fcc4d363d5e7184af2ce83bc9fafdd4b0cc3d46"
+        },
+        "scripts/stage_liveness_training_runtime.py": {
+          "before": "38d2e7d6e28c9fbe62fa829bedf69b25ae161368c91dc7374b82a91acc26d996",
+          "after": "23d5a0cf65cb26eb07b339b1199d11965351e7cc7f3c7e47a6ae5a31e62b2fa9"
+        },
+        "scripts/audit/audit_liveness_inventory.py": {
+          "before": "8a119a016bf526a3907d2ed6e601fa25c580921a23a27ed57ad6395e5881391a",
+          "after": "2b76e7578202b9a61f19b2563ca60be2575b8316a52e68ccd71819fe95c7521f"
+        },
+        "src/facial_attendance/liveness/models/face_detector.py": {
+          "before": "37699f8044e194d222471140bf6d3d12212a1a85a22c5aad0b39d1006dcb6056",
+          "after": "be7621c2bc9354197fe983732a7575ebb5d928b6046dcb2529b970f8ed985e21"
+        },
+        "tests/liveness/test_liveness_runtime_staging.py": {
+          "before": "80ed7e40d81fb33e7571bbc9412de3fa4132985944281837edb7201ce4239a79",
+          "after": "7a8966cbf0e400d7d7e6b1f7e610163af8cacca2a8d54c5b782f6302fc862db8"
+        },
+        "tests/liveness/test_liveness_checkpoint_selection.py": {
+          "before": "42c418bce67ac9bd3c737ef483214c67df53fafcb0addb76601686f321f8796b",
+          "after": "dd5f92d95f26bb2e649a65e3914c9968630bcd2d9daa4c9d9381abb638191292"
+        }
+      }
+    },
+    {
+      "id": "submission-documentation-and-checks-20261129",
+      "scope": "Refresh active distribution fingerprints after the architecture/storage documentation cleanup and behavior-preserving source formatting. Historical experiment receipts and model/data hashes remain unchanged. No training-resume compatibility is asserted.",
+      "before_files": {
+        "docs/architecture.md": "5a07a7d3ead07606954d3e6bd786d1cab93c367cf2189d83fee7407acbab1a79",
+        "data/README.md": "f96cab34b0f2609b31cfd08e68357872926e0aa201cde098da5563e776c3356c"
+      },
+      "after_files": {
+        "docs/architecture.md": "880bee2e47fd5a68852e3d4dd734f76138ea638c5cd00e5005b15c16967df522",
+        "data/README.md": "0190ca8cdc86e7c383d011e03ce8f6959980e0a2a6732c5ef2e7c45be695c2a4"
+      },
+      "scopes": []
+    },
+    {
+      "id": "submission-team-integration-20261129",
+      "scope": "Refresh active source/documentation checksums after preserving newer team UI commits and resolving documentation/configuration-path overlaps. Historical training and model/data receipts remain unchanged.",
+      "before_files": {
+        "docs/architecture.md": "880bee2e47fd5a68852e3d4dd734f76138ea638c5cd00e5005b15c16967df522"
+      },
+      "after_files": {
+        "docs/architecture.md": "d5b962d402bdbb56a7aacb630932a18d610eebb8ca2d07f6ffa860d3e2e1a1db"
+      },
+      "scopes": []
     }
   ],
   "current_package_verification": "evidence/liveness/package-refactor/verification.json",

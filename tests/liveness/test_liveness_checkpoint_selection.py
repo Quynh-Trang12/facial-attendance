@@ -88,8 +88,8 @@ class ResumeSelectionTests(unittest.TestCase):
         root = SCRIPTS.parent
         with tempfile.TemporaryDirectory() as directory:
             external = Path(directory) / "data with 'quotes'"
-            config = Path(directory) / "project.toml"
-            original = (root / "configs/project.toml").read_text()
+            config = Path(directory) / "paths.toml"
+            original = (root / "configs/paths.toml").read_text()
             config.write_text(
                 original.replace(
                     'liveness_data = "data/raw/liveness/celeba-spoof-full"',

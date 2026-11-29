@@ -12,7 +12,7 @@ from facial_attendance.emotion.prepare import build_dataset  # noqa: E402 — so
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", type=Path, default=ROOT / "configs/project.toml")
+    parser.add_argument("--config", type=Path, default=ROOT / "configs/paths.toml")
     parser.add_argument("--data-root", type=Path)
     parser.add_argument("--output", type=Path, default=ROOT / "data/processed/emotion")
     parser.add_argument(

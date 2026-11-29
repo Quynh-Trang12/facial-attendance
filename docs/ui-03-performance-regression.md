@@ -1,5 +1,7 @@
 # UI-03/UI-04 webcam presentation regression — 18 November 2026
 
+> **Historical record.** Status statements, commands and test counts below apply to the original revision, not to the current release. For current completion see [requirements](requirements.md); for the app use [the launch guide](attendance-demo.md).
+
 > Follow-up: the owner physically failed the subsequent presentation change too. See [Emotion continuity investigation](ui-03-emotion-continuity.md) for measured camera failures, the independent Emotion display, current 284-test/20-native-check evidence and pending physical retest. Measurements below remain the historical geometry-fix record.
 
 **Status: implementation and automated/native verification complete; owner physical retest pending.** The owner reported stuttering and clarified that the result panel jumps or resizes. That physical acceptance finding is not marked resolved by these generated-input measurements.

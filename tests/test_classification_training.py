@@ -73,7 +73,7 @@ class TrainingTests(unittest.TestCase):
             (30, 256, 0.1, 0.9, 5e-4, 42, 512, 64),
         )
         with self.assertRaises(ValueError):
-            load_config(ROOT / "configs/project.toml")
+            load_config(ROOT / "configs/paths.toml")
 
     def test_run_records_selection_accuracy_and_checkpoint(self):
         run = self.run_training(tiny_config())

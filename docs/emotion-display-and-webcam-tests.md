@@ -1,5 +1,7 @@
 # Emotion display and webcam test plan
 
+> **Historical record.** Status statements, commands and test counts below apply to the original revision, not to the current release. For current completion see [requirements](requirements.md); for the app use [the launch guide](attendance-demo.md).
+
 EMO-02 owner: chị Dung. Reviewer: Vỹ.
 
 This document defines the emotion display and the tests planned for webcam integration.
@@ -96,6 +98,6 @@ For Vỹ: confirm the display states and adapter fields with SYS-02, then use th
 UI-04 integration and SYS-07 webcam testing. Input crop, normalization, tensor layout and
 checkpoint loading must match the eventual training pipeline; they are not finalized here.
 
-Related files: `notebooks/emotion_eda.ipynb`, `docs/emotion-data.md`, and
+Related files: `notebooks/legacy/emotion_eda.ipynb`, `docs/emotion-data.md`, and
 `reports/emotion/review_decisions.csv`. This document supplies the owner output for EMO-02;
 independent review and running integration remain pending.

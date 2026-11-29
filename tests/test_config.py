@@ -17,7 +17,7 @@ class ConfigTests(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name)
-        self.config = self.root / "project.toml"
+        self.config = self.root / "paths.toml"
 
     def write_config(self, **overrides):
         values = dict(
@@ -79,7 +79,7 @@ class ConfigTests(unittest.TestCase):
     def test_repository_dataset_default_matches_download_cache(self):
         # This checks configuration coherence without requiring private data in CI.
         repo = Path(__file__).resolve().parents[1]
-        paths = load_paths(repo / "configs/project.toml", root=repo)
+        paths = load_paths(repo / "configs/paths.toml", root=repo)
         self.assertEqual(
             paths.face_data, paths.kaggle_cache / "competitions" / COMPETITION
         )

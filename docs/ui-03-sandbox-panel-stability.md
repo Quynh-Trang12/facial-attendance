@@ -1,5 +1,7 @@
 # Recognition Sandbox status panel stability
 
+> **Historical record.** Status statements, commands and test counts below apply to the original revision, not to the current release. For current completion see [requirements](requirements.md); for the app use [the launch guide](attendance-demo.md).
+
 Prepared 21 November 2026 on `feature/ui03-ui04-emotion-integration`. This is a presentation-only correction in the integration worktree. Physical owner acceptance remains pending. All new measurements use generated inputs; none measure webcam FPS or recognition accuracy.
 
 ## Current entry point

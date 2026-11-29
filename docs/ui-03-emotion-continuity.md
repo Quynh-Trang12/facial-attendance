@@ -1,5 +1,7 @@
 # Emotion continuity investigation — 18 November 2026
 
+> **Historical record.** Status statements, commands and test counts below apply to the original revision, not to the current release. For current completion see [requirements](requirements.md); for the app use [the launch guide](attendance-demo.md).
+
 > Presentation extension: [Standard/Developer modes](ui-03-dual-mode.md) moves technical ages, policies and raw data into a reusable diagnostics window. Standard Mode uses concise labels and safety warnings; the continuity/freshness behavior and historical evidence below are retained. Current physical verification remains pending.
 
 **Updated implementation: physical acceptance pending.** The owner failed the previous presentation change: Emotion became Unavailable during movement and alternated Neutral/Unavailable while stationary. The preceding 254 automated tests and 20 native checks did not represent camera noise, exposure changes, pose/scale variation or intermittent missed detections adequately. They remain regression tests, not physical acceptance evidence.

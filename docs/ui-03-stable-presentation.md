@@ -1,5 +1,7 @@
 # UI-03/UI-04 stable result presentation — 18 November 2026
 
+> **Historical record.** Status statements, commands and test counts below apply to the original revision, not to the current release. For current completion see [requirements](requirements.md); for the app use [the launch guide](attendance-demo.md).
+
 **Historical implementation: OWNER PHYSICAL RETEST FAILED.** Emotion alternated between Neutral and Unavailable, including while stationary. The 254-test/20-native-check results below did not establish physical acceptance. See [Emotion continuity investigation](ui-03-emotion-continuity.md) for measured camera failures, the subsequent independent Emotion display, current verification and pending physical retest. The following describes the preceding implementation.
 
 Work remains in `/Users/elvyx/Downloads/fa-sys03-mac/artifacts/ui03-ui04-emotion-integration` on `feature/ui03-ui04-emotion-integration`. The preceding fixed window/panel geometry is preserved. No weights, preprocessing, similarity threshold, label mapping, capture resolution or model-inference interval changed. Nothing is staged, committed, pushed or merged; no Google Sheet or original SYS-05 branch change was made.

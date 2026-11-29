@@ -9,8 +9,8 @@ Status: owner precheck passed; independent review pending. This guide supports r
 - [Evaluation protocol](evaluation-protocol.md): metrics, selection versus final-test data and limitations.
 - [Commands and input contracts](evaluation-scripts.md).
 - [Metrics implementation](../src/facial_attendance/evaluation/metrics.py), [CLI](../scripts/evaluate.py), [known-answer tests](../tests/test_evaluation.py).
-- [Synthetic inputs](../tests/fixtures/evaluation) and [saved outputs](../reports/evaluation/sys06-fixtures).
-- [Owner's manual calculation check](../reports/evaluation/sys06-owner-precheck.json).
+- [Synthetic inputs](../tests/fixtures/evaluation) and [saved outputs](../evidence/SYS-06/sys06-fixtures).
+- [Owner's manual calculation check](../evidence/SYS-06/sys06-owner-precheck.json).
 - [GitHub CI run](https://github.com/Quynh-Trang12/facial-attendance/actions/runs/43041595263): source, Windows and macOS jobs passed for implementation 2d14220.
 
 ## Reviewer checks

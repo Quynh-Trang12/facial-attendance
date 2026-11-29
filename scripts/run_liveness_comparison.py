@@ -52,7 +52,7 @@ def configured_paths(args):
     sys.path.insert(0, str(args.project_root / "src"))
     from facial_attendance.config import load_paths
 
-    config = getattr(args, "config", None) or Path("configs/project.toml")
+    config = getattr(args, "config", None) or Path("configs/paths.toml")
     return load_paths(
         args.project_root / config,
         root=args.project_root,

@@ -860,8 +860,8 @@ class TrainingRestoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "configs").mkdir()
-            (root / "configs/project.toml").write_text(
-                (SCRIPTS.parent / "configs/project.toml").read_text()
+            (root / "configs/paths.toml").write_text(
+                (SCRIPTS.parent / "configs/paths.toml").read_text()
             )
             args = SimpleNamespace(
                 project_root=root,
@@ -898,8 +898,8 @@ class TrainingRestoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "configs").mkdir()
-            (root / "configs/project.toml").write_text(
-                (SCRIPTS.parent / "configs/project.toml").read_text()
+            (root / "configs/paths.toml").write_text(
+                (SCRIPTS.parent / "configs/paths.toml").read_text()
             )
             args = SimpleNamespace(
                 project_root=root,

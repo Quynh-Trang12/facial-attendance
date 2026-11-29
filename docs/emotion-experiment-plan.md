@@ -1,5 +1,7 @@
 # Emotion experiment plan
 
+> **Historical record.** Status statements, commands and test counts below apply to the original revision, not to the current release. For current completion see [requirements](requirements.md); for the app use [the launch guide](attendance-demo.md).
+
 Owner: chị Dung. Status: baseline implementation ready for review; full training has not started. These settings are starting values, not measured results. Record any change and its reason in the run manifest before comparing results.
 
 ## Current entry point

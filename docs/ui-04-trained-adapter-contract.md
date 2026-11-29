@@ -1,5 +1,7 @@
 # UI-04.1 — Trained adapter and GUI contract
 
+> **Historical record.** Status statements, commands and test counts below apply to the original revision, not to the current release. For current completion see [requirements](requirements.md); for the app use [the launch guide](attendance-demo.md).
+
 > Historical adapter contract and verification notes. See the [current demo guide](attendance-demo.md) for trained liveness, registration and isolated attendance.
 
 Prepared 18 November 2026 against [SYS-02 Final v1.0](https://app.notion.com/p/40d863094ebe80d7a6f9c9ca4f7abc6d), [UI-02](https://app.notion.com/p/412863094ebe80c09ffce13f894f16ae) and Requirements rows 85–87. Design prepared for owner/model-owner agreement; no independent approval or full UI-04.2 completion claimed.

@@ -40,7 +40,7 @@ def parse_arguments(argv=None):
         "--data-root", type=Path, help="Override the configured dataset location"
     )
     parser.add_argument(
-        "--paths-config", type=Path, default=ROOT / "configs/project.toml"
+        "--paths-config", type=Path, default=ROOT / "configs/paths.toml"
     )
     parser.add_argument(
         "--config", type=Path, default=ROOT / "configs/face-metric.toml"

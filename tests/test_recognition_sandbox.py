@@ -345,9 +345,14 @@ class SandboxTests(unittest.TestCase):
         with TemporaryDirectory() as directory, TemporaryDirectory() as target:
             root = Path(directory)
             (root / "artifacts").mkdir()
-            (root / "artifacts" / "recognition-evaluation").symlink_to(
-                target, target_is_directory=True
-            )
+            try:
+                (root / "artifacts" / "recognition-evaluation").symlink_to(
+                    target, target_is_directory=True
+                )
+            except OSError as error:
+                if os.name == "nt" and getattr(error, "winerror", None) == 1314:
+                    self.skipTest("Windows symlink creation requires permission")
+                raise
             with self.assertRaises(ValueError):
                 SandboxReports(root).export(self.session)
             self.assertEqual(list(Path(target).iterdir()), [])

@@ -1,5 +1,7 @@
 # SYS-05 runnable handover and demonstration
 
+> **Historical record.** Status statements, commands and test counts below apply to the original revision, not to the current release. For current completion see [requirements](requirements.md); for the app use [the launch guide](attendance-demo.md).
+
 Owner: Vỹ. Independent reviewer: Trang. Prepared 16 November 2026.
 
 Candidate: **SYS05-LOCAL-20261116-c00c004fc23a**, uncommitted source on
@@ -18,7 +20,7 @@ From the checkout root on macOS:
 
 ```sh
 python3.13 -m venv artifacts/sys05-runtime
-artifacts/sys05-runtime/bin/python -m pip install -r requirements-sys05-gui.txt
+artifacts/sys05-runtime/bin/python -m pip install -r requirements/legacy/requirements-sys05-gui.txt
 # Explicit model download, with hash/size checks and retained MIT licence:
 artifacts/sys05-runtime/bin/python scripts/setup_sys05_yunet.py --download
 PYTHONPATH=src artifacts/sys05-runtime/bin/python -m unittest discover -s tests -v
@@ -29,7 +31,7 @@ From the checkout root in Windows PowerShell:
 
 ```powershell
 py -3.13 -m venv artifacts/sys05-runtime
-.\artifacts\sys05-runtime\Scripts\python.exe -m pip install -r requirements-sys05-gui.txt
+.\artifacts\sys05-runtime\Scripts\python.exe -m pip install -r requirements/legacy/requirements-sys05-gui.txt
 .\artifacts\sys05-runtime\Scripts\python.exe scripts/setup_sys05_yunet.py --download
 $env:PYTHONPATH = 'src'
 .\artifacts\sys05-runtime\Scripts\python.exe -m unittest discover -s tests -v
@@ -47,7 +49,7 @@ For the owner's already configured project environment on macOS:
 PYTHONPATH=artifacts/sys05-haar:src .venv/bin/python -m facial_attendance.ui.webcam_app --camera 0 --detector yunet --diagnostics
 ```
 
-The existing `requirements-sys05-haar.txt` / `artifacts/sys05-haar` path is retained
+The existing `requirements/legacy/requirements-sys05-haar.txt` / `artifacts/sys05-haar` path is retained
 for compatibility. In a fresh minimal environment, use `PYTHONPATH=src` so it uses
 that environment's own pinned OpenCV. Both paths leave team requirements untouched.
 When the model is already supplied and verified, omit `--download` to check it

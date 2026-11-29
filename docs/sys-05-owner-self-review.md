@@ -1,5 +1,7 @@
 # SYS-05 owner final self-review — 16 November 2026
 
+> **Historical record.** Status statements, commands and test counts below apply to the original revision, not to the current release. For current completion see [requirements](requirements.md); for the app use [the launch guide](attendance-demo.md).
+
 Owner: Vỹ. Independent reviewer: Trang. Repository:
 `Quynh-Trang12/facial-attendance`. Branch: `feature/sys-05-webcam-gui-stubs`.
 

@@ -39,7 +39,7 @@ def parse_arguments(argv: list[str] | None = None):
     inputs.add_argument(
         "--data-root", type=Path, help="Override the configured dataset location"
     )
-    parser.add_argument("--config", type=Path, default=ROOT / "configs/project.toml")
+    parser.add_argument("--config", type=Path, default=ROOT / "configs/paths.toml")
     parser.add_argument(
         "--cache-dir", type=Path, help="Override the configured Kaggle cache"
     )

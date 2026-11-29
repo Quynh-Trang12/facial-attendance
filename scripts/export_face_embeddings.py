@@ -36,7 +36,7 @@ def main(argv=None) -> int:
     source.add_argument("--download", action="store_true")
     source.add_argument("--data-root", type=Path)
     parser.add_argument(
-        "--paths-config", type=Path, default=ROOT / "configs/project.toml"
+        "--paths-config", type=Path, default=ROOT / "configs/paths.toml"
     )
     parser.add_argument("--exclusions", type=Path, default=DEFAULT_EXCLUSIONS)
     parser.add_argument("--checkpoint", type=Path, required=True)
