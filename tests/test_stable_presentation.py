@@ -447,7 +447,7 @@ class StableTrialTests(unittest.TestCase):
         self.assertIn("0.20 / 0.200 · Spoof threshold met", text(None, above))
         self.assertEqual(above.value[0].score, 0.201)
 
-    def test_alternating_known_and_unknown_never_restore_an_unconfirmed_name(self):
+    def test_confirmed_name_is_held_without_changing_raw_alternating_predictions(self):
         known = Recognition(
             "test-001",
             "Example",
@@ -493,12 +493,37 @@ class StableTrialTests(unittest.TestCase):
                 trained=True,
                 unverified_preview=True,
             )
-            expected = "Unknown" if sequence == 8 else "Checking match"
-            self.assertEqual((shown.identity, label.text), (expected, expected))
-            self.assertFalse(label.known)
+            if sequence <= 6:
+                self.assertEqual(
+                    (shown.identity, label.text), ("Example [test-001]", "Example")
+                )
+                self.assertTrue(label.known)
+            else:
+                expected = "Unknown" if sequence == 8 else "Checking match"
+                self.assertEqual((shown.identity, label.text), (expected, expected))
+                self.assertFalse(label.known)
             self.assertEqual(state.recognition.score, decision.score)
             self.assertFalse(state.can_save)
         self.assertNotEqual(pending, self.live.token)
+
+    def test_identity_display_hold_is_bounded_and_never_extends_capture_authority(self):
+        self.warm()
+        published = self.display._identity_published_at
+        self.assertIsNotNone(published)
+        for index in range(1, 20):
+            at = 10.42 + index * 0.1
+            self.publish(at)
+            self.assertEqual(self.display._identity_published_at, published)
+            self.begin(at + 0.04)
+            shown = self.display.view(self.live.controller.state, at + 0.06)
+            self.assertIn("Demo Person", shown.identity)
+            self.assertTrue(shown.historical)
+            self.assertIsNone(self.live.controller.state.recognition)
+            self.assertFalse(self.live.controller.state.can_save)
+        self.begin(12.42, boxes=[])
+        shown = self.display.view(self.live.controller.state, 12.45)
+        self.assertEqual(shown.identity, "Unavailable")
+        self.assertIsNone(self.display._identity_display)
 
     def test_local_outline_filters_small_jitter_without_changing_capture_boxes(self):
         offsets = [0, 3, -2, 2, -3, 0]

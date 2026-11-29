@@ -383,6 +383,39 @@ class OverlayPipelineTests(unittest.TestCase):
         )
         app._identity_overlay.hide.assert_called()
 
+    def test_registration_overlay_shows_all_liveness_states_without_identity(self):
+        from types import SimpleNamespace
+
+        from facial_attendance.ui.dashboard import Result
+
+        app = self.install()
+        app._local_workspace = True
+        app._trial_profiles = SimpleNamespace(active=True)
+        app.liveness_preview = Mock()
+        app._display_regions = Mock(return_value=([CONTROLLED_BOX], (640, 360), False))
+        for decision in (
+            "live",
+            "spoof",
+            "uncertain",
+            "Checking…",
+            "Collecting frames",
+        ):
+            with self.subTest(decision=decision):
+                app._identity_overlay.reset_mock()
+                app._draw_identity_overlay(
+                    Envelope(ui_state="preview"),
+                    None,
+                    self.now,
+                    liveness_result=Result(decision, "test"),
+                )
+                self.assertEqual(
+                    app._identity_overlay.update.call_args.args[0],
+                    IdentityLabel(
+                        "Checking…" if decision == "Collecting frames" else decision
+                    ),
+                )
+                app._identity_overlay.hide.assert_not_called()
+
     def test_render_card_and_badge_agree_while_recognition_is_checking(self):
         from facial_attendance.ui.dashboard import Dashboard
         from facial_attendance.ui.liveness_preview import THRESHOLD, LivenessPreview

@@ -1,5 +1,5 @@
 """The decision rule in the GUI: check-in names a face only past min_score and the
-top-1/top-2 margin, registration still refuses duplicates on tau alone, and attendance
+top-1/top-2 margin, sandbox registration checks tau without margin, and attendance
 treats a close runner-up as unknown rather than as a broken result."""
 
 import math

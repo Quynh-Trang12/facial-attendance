@@ -305,7 +305,9 @@ class RecognitionEvaluation:
             )
         return decision
 
-    def commit_reference(self, *, display_name=None, save_gallery=None):
+    def commit_reference(
+        self, *, display_name=None, save_gallery=None, verify_identity=True
+    ):
         if not self.consent:
             raise PermissionError("Informed consent is required.")
         if self.pending is not None:
@@ -319,15 +321,17 @@ class RecognitionEvaluation:
         ):
             raise ValueError("Use a single-line display name of up to 24 characters.")
         template = normalized_vector(np.mean(self.references, axis=0))
-        if any(
+        if verify_identity and any(
             not self.policy.accepts_cosine(cosine(v, template)) for v in self.references
         ):
             raise ValueError(
                 "References fail the existing consistency rule; discard and recapture."
             )
         with self.matcher._lock:
-            match = self.matcher.match_threshold_only(template)
-            if match.accepted:
+            match = (
+                self.matcher.match_threshold_only(template) if verify_identity else None
+            )
+            if match is not None and match.accepted:
                 if save_gallery is not None:
                     raise ValueError(
                         f"Face already matches the local profile “{match.name}”."

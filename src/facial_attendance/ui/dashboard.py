@@ -62,8 +62,33 @@ def preview_results(
     collected_frames=0,
     batch_frames=45,
     liveness_instruction=None,
+    registering=False,
 ):
     """Map display-safe results. A scan result alone carries no identity authority."""
+    if registering:
+        # Registration has its own display contract. Worker phases, recognition,
+        # Emotion and median progress must never rewrite these three cards.
+        if liveness_instruction is not None:
+            liveness = Result("uncertain", liveness_instruction, "warning")
+        elif scan is None:
+            liveness = Result(
+                "Checking…", "Checking liveness for registration", "warning"
+            )
+        else:
+            liveness = Result(
+                scan.decision,
+                "Liveness for registration",
+                {"live": "success", "spoof": "error", "uncertain": "warning"}[
+                    scan.decision
+                ],
+            )
+        return (
+            Result("Unknown", "Registration in progress", "info"),
+            liveness,
+            Result(emotion.label, "Facial expression preview", "info")
+            if emotion is not None and emotion.label not in ("Unavailable", "Waiting")
+            else Result("Waiting for a face", "Facial expression preview"),
+        )
     phase = phase or state.ui_state
     blocked = phase in {"idle", "no_face", "multiple_faces"}
     if phase == "error":
@@ -528,6 +553,7 @@ class Dashboard:
         collected_frames=0,
         batch_frames=45,
         liveness_instruction=None,
+        registering=False,
     ):
         self._preview_phase = preview_phase(
             state.ui_state, detecting, self._preview_phase
@@ -545,6 +571,7 @@ class Dashboard:
             collected_frames=collected_frames,
             batch_frames=batch_frames,
             liveness_instruction=liveness_instruction,
+            registering=registering,
         )
         self.set_results(results)
         if self.attendance_view is not None:

@@ -79,6 +79,7 @@ def similar_box(left, right):
 
 
 class StablePresentation:
+    IDENTITY_DISPLAY_SECONDS = 2.5
     HOLD_SECONDS = 0.8
     DETECTION_GAP = 0.45
     TRIAL_DETECTION_GAP = 0.55
@@ -91,6 +92,7 @@ class StablePresentation:
 
     def reset(self):
         self._sample = self._trial = None
+        self._identity_display = self._identity_published_at = None
         self._box = self._pixels = self._detected_at = self._preview_at = None
         self._shape = None
         self._frame_id = None
@@ -197,6 +199,7 @@ class StablePresentation:
             and self._similar_image(pixels)
         )
         if not continuous:
+            self._identity_display = self._identity_published_at = None
             self._sample = self._trial = None
             self._identity_candidate = self._identity_at = None
             self._emotions.clear()
@@ -296,6 +299,17 @@ class StablePresentation:
             "Unavailable" if preview_only else state.liveness.status,
             name,
         )
+        if (
+            self.unverified_preview
+            and self.stable_trial
+            and identity not in (CHECKING_MATCH, "Unavailable")
+        ):
+            if (
+                self._identity_published_at is None
+                or now - self._identity_published_at >= self.IDENTITY_DISPLAY_SECONDS
+            ):
+                self._identity_display = self._sample
+                self._identity_published_at = now
         self._processing = False
         return True
 
@@ -334,6 +348,27 @@ class StablePresentation:
         }
         if blocked:
             self.invalidate(now)
+        if self.unverified_preview and self.stable_trial:
+            held = self._identity_display
+            if held is not None and (
+                self._identity_published_at is not None
+                and 0
+                <= now - self._identity_published_at
+                < self.IDENTITY_DISPLAY_SECONDS
+                and self.region_visible(self._token, now, previous=True)
+                and (
+                    state.context is None or state.context.action == held.context.action
+                )
+            ):
+                return DisplayResult(
+                    "Previous sample • UNVERIFIED • display only",
+                    held.identity,
+                    held.emotion,
+                    held.liveness,
+                    held.context,
+                    True,
+                    held.identity_name,
+                )
         sample = self._sample
         if sample is not None:
             expired = (

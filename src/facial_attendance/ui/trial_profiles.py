@@ -11,7 +11,6 @@ from ..recognition.evaluation import (
     frame_fingerprint,
 )
 from ..recognition.gallery_matching import empty_gallery
-from ..recognition.inference import cosine
 from .emotion_presentation import geometry
 from .live_preview import SingleWorker
 from .liveness_preview import (
@@ -29,6 +28,7 @@ from .webcam_prototype import (
     Context,
     Liveness,
     OperationError,
+    Recognition,
 )
 
 REGISTRATION_PREPROCESSING = "aenet-full-yunet-bgr-rgb-bilinear224-div255-fp32-v1"
@@ -117,6 +117,27 @@ class TrialProfiles:
         adapters.matcher = self.session.matcher
 
         def recognize(request):
+            if self.store is not None and self.active:
+                return Completion(
+                    request.context,
+                    Recognition(
+                        None,
+                        None,
+                        None,
+                        False,
+                        model_id=adapters.face_inference.provenance["model_id"],
+                        model_version=adapters.face_inference.provenance[
+                            "model_version"
+                        ],
+                        source="model",
+                        checkpoint_sha256=adapters.face_inference.provenance[
+                            "checkpoint_sha256"
+                        ],
+                        preprocessing_version=adapters.face_inference.provenance[
+                            "preprocessing_version"
+                        ],
+                    ),
+                )
             if (
                 self.session.reference_hashes
                 and frame_fingerprint(request.frame) in self.session.reference_hashes
@@ -476,13 +497,6 @@ class TrialProfiles:
                         reason="reference_context_mismatch",
                     )
                     return
-                if self.session.references and not self.session.policy.accepts_cosine(
-                    cosine(self.session.references[0], evaluation.vector)
-                ):
-                    self._restart(
-                        "Face changed. Retake all five photos of the same person."
-                    )
-                    return
                 expected = self.POSES[len(self.session.references)]
                 pose = result.value.pose
                 self._trace_event(
@@ -552,6 +566,7 @@ class TrialProfiles:
             test_id = self.session.commit_reference(
                 display_name=name or None,
                 save_gallery=self.store.save if self.store else None,
+                verify_identity=self.store is None,
             )
         except (ValueError, PermissionError) as error:
             if self.store is not None:

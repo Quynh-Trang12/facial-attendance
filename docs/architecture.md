@@ -6,7 +6,7 @@ The current application combines three independently trained modules in a local 
 
 | Component | Responsibility and code |
 | --- | --- |
-| Application and workers | [webcam_app.py](../src/facial_attendance/ui/webcam_app.py) owns startup, modes, sessions, UI updates and capture context. [camera_source.py](../src/facial_attendance/ui/camera_source.py) supplies webcam frames; [live_preview.py](../src/facial_attendance/ui/live_preview.py) coordinates background detection/inference and rejects stale results. |
+| Application and workers | [webcam_app.py](../src/facial_attendance/ui/webcam_app.py) owns startup, modes, sessions, UI updates and capture context. Its camera factory supplies webcam frames; [live_preview.py](../src/facial_attendance/ui/live_preview.py) coordinates background detection/inference and rejects stale results. |
 | Face location | The released [YuNet locator](../src/facial_attendance/liveness/models/face_detector.py) supplies face boxes and five landmarks. It is an auxiliary pretrained detector, not the trained identity, spoof or expression classifier. |
 | Face verification | [FaceInference](../src/facial_attendance/recognition/inference.py) loads the selected metric-learning ResNet-18 and produces embeddings. [GalleryMatcher](../src/facial_attendance/recognition/gallery_matching.py) compares enrolled templates using cosine similarity and the [gallery decision rules](../configs/recognition.toml). |
 | Liveness | [ReleasedLiveness](../src/facial_attendance/ui/liveness_preview.py) connects YuNet and the selected AENet-Full epoch-18 [adapter](../src/facial_attendance/liveness/inference/liveness_adapter.py) to the UI. Raw frame predictions, median preview batches and temporal attendance evidence are separate. |
@@ -27,7 +27,7 @@ Face-size filtering can reject a crop as uncertain before liveness scoring; pose
 
 ## Registration and modes
 
-**Developer Mode** owns registration and technical review. Five guided references must each pass their own liveness and pose checks; their embeddings form an averaged identity template. The gallery rejects duplicate enrollment and incompatible model/crop metadata. **Standard Mode** serves recognition and attendance. Profile and attendance databases are separate; tight-box profiles cannot reuse earlier square-crop databases.
+**Developer Mode** owns registration and technical review. Five guided references must each pass their own liveness and pose checks; their embeddings form an averaged identity template. Registration entry requires fresh live evidence and a confirmed Unknown identity. Active registration deliberately bypasses gallery recognition and duplicate-face similarity checks; selected-frame liveness, pose and continuity checks remain. Profile loading rejects incompatible model/crop metadata. **Standard Mode** serves recognition and attendance. Profile and attendance databases are separate; tight-box profiles cannot reuse earlier square-crop databases.
 
 Older classes and helpers retain names such as `StubAdapters` and `TrainedPreviewAdapters` for compatibility with controlled demonstrations. Those names do not mean the released workspace uses simulated liveness: its evaluator is replaced by `ReleasedLiveness`, and dedicated attendance verification controls real test writes. Historical simulated and checkpoint-comparison modes remain distinct from the selected release.
 

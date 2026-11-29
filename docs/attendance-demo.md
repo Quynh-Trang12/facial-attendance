@@ -71,7 +71,7 @@ Then append `--detector-device cuda --liveness-device cuda` to a launch command.
 
 ## Reviewer walkthrough
 
-1. **Register:** In Developer Mode, select **Register new person**, enter a consenting participant's name and capture the five guided poses. Each reference must pass its own liveness and pose checks. Select **Save profile**.
+1. **Register:** In Developer Mode, show one person until a fresh live/Unknown result enables **Register new person**. Select it, enter the consenting participant's name and capture the five guided poses. Each reference must pass its own liveness and pose checks. Select **Save profile**.
 2. **Recognize:** Switch to Standard Mode and show one registered person. Check the name, liveness and Sad/Happy/Neutral display. Unknown people must not receive an enrolled identity.
 3. **Record:** Select **Start session**. In manual mode, select **Record attendance** when enabled. Automatic mode records once continuous verification qualifies; three seconds is a minimum, not a guaranteed completion time.
 4. **Check duplicates:** Reverify the same person in the same session; only one row should remain. A new session permits a new record.
@@ -80,12 +80,14 @@ Then append `--detector-device cuda --liveness-device cuda` to a launch command.
 
 ## How verification works
 
-- **Liveness preview:** Publishes the median of exactly 45 new valid inference completions from one continuous subject, using threshold `0.46483826637268066`. Batches do not overlap. A completed display lasts up to 2.5 seconds; face loss/change, invalid results or stale evidence can clear it sooner. A previous display never authorizes a new capture.
+- **Liveness preview:** Publishes the median of exactly 45 new valid inference completions from one continuous subject, using threshold `0.46483826637268066`. Batches do not overlap. A completed liveness display lasts up to 3.5 seconds; face loss/change, invalid results or stale evidence can clear it sooner. A previous display never authorizes a new capture.
 - **Scheduling:** Camera preview continues independently. Inference consumes fresh frames without a backlog; after two seconds with no face, detection polls at most five times per second. Emotion is sampled every three seconds.
-- **Recognition:** Local references and probes use tight detector boxes. Naming requires cosine score ≥ 0.69 and a 0.10 lead over other profiles. Duplicate enrollment instead uses the selected pair threshold `0.4619967254593038`. See [recognition configuration](../configs/recognition.toml).
-- **Registration:** Five individually live references form one averaged template. Wrong pose or spoof rejects that reference; **Retry**, face changes and verification errors reset the attempt. Earlier square-crop profiles are incompatible: use a fresh database and register again.
+- **Recognition:** Local references and probes use tight detector boxes. Naming requires cosine score ≥ 0.69 and a 0.10 lead over other profiles. The selected pair threshold is `0.4619967254593038`; naming and registration entry follow their separate rules. See [recognition configuration](../configs/recognition.toml).
+- **Registration:** Entry requires a confirmed Unknown identity and fresh live evidence. Once registration opens, its identity remains Unknown until Save/Cancel; gallery matching, cross-reference identity similarity and duplicate-face matching are not run in that active workflow. Five individually live, pose-accepted references form one averaged template. Raw liveness and Emotion inference continue; held feedback never admits a reference without selected-frame checks. **Retry**, face changes and verification errors reset the attempt. Earlier square-crop profiles are incompatible: use a fresh database and register again.
 - **Attendance:** Requires at least five consecutive live samples spanning one second, gaps ≤ 0.5 seconds, and a fresh median live decision plus recognition from the exact gate-passing capture. Unknown identities, mismatched/stale results and multiple faces cannot carry authorization forward. Emotion never determines attendance eligibility.
 - **Face size:** Smaller-than-default crops return uncertain with **Move face closer**, produce no spoof score and reset the attendance streak. The default is a user-selected trial boundary, not a calibrated physical distance or population threshold. Brightness and blur diagnostics do not establish lighting rejection rules.
+
+The recognition card, overlay and profile message share a confirmed display held for up to 2.5 seconds; new raw completions do not extend its deadline. Freshness, face continuity and camera/action changes can clear it sooner. Registration rechecks entry eligibility, and attendance still requires exact-capture evidence.
 
 ## Where records are stored
 

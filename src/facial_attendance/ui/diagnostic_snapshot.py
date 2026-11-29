@@ -107,17 +107,21 @@ def privacy_safe_snapshot(data, metadata, *, paused=False):
                 "haar (CPU)": "haar_cpu",
                 "YuNet (AENet-Full release, CPU)": "yunet_cpu",
                 "YuNet (AENet-Full release, CUDA)": "yunet_cuda",
+                "YuNet (AENet-Full release, GPU)": "yunet_gpu",
                 "controlled regions": "controlled_test",
                 "Controlled regions (test only)": "controlled_test",
             }.get(runtime.get("face_detector"))
             if isinstance(runtime.get("face_detector"), str)
             else None,
             "processing_device": choice(
-                runtime.get("processing_device"), ("CPU", "CUDA", "MPS", "CPU + CUDA")
+                runtime.get("processing_device"),
+                ("CPU", "GPU", "CUDA", "MPS", "CPU + GPU", "CPU + CUDA"),
             ),
-            "liveness_device": choice(runtime.get("liveness_device"), ("CPU", "CUDA")),
+            "liveness_device": choice(
+                runtime.get("liveness_device"), ("CPU", "GPU", "CUDA")
+            ),
             **{
-                key: choice(runtime.get(key), ("CPU", "CUDA", "MPS"))
+                key: choice(runtime.get(key), ("CPU", "GPU", "CUDA", "MPS"))
                 for key in ("detector_device", "recognition_device", "emotion_device")
             },
             "camera_status": choice(

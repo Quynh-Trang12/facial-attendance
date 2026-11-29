@@ -107,8 +107,8 @@
       "delivery_path": "README.md"
     },
     "docs/architecture.md": {
-      "sha256": "880bee2e47fd5a68852e3d4dd734f76138ea638c5cd00e5005b15c16967df522",
-      "bytes": 8801,
+      "sha256": "d5b962d402bdbb56a7aacb630932a18d610eebb8ca2d07f6ffa860d3e2e1a1db",
+      "bytes": 8976,
       "delivery_path": "docs/architecture.md"
     },
     "docs/data-loading.md": {
@@ -1742,7 +1742,7 @@
       "delivery_path": "artifacts/detectors/yunet-source.json"
     }
   },
-  "bytes": 1932027750,
+  "bytes": 1932027925,
   "scope": "AENet training, validation, evaluation and integration with fixed split assignments",
   "crop_recipe": "celeba-spoof-client-integer-coordinates-ratio-first-v1",
   "submission": {
@@ -7837,6 +7837,17 @@
       "after_files": {
         "docs/architecture.md": "880bee2e47fd5a68852e3d4dd734f76138ea638c5cd00e5005b15c16967df522",
         "data/README.md": "0190ca8cdc86e7c383d011e03ce8f6959980e0a2a6732c5ef2e7c45be695c2a4"
+      },
+      "scopes": []
+    },
+    {
+      "id": "submission-team-integration-20261129",
+      "scope": "Refresh active source/documentation checksums after preserving newer team UI commits and resolving documentation/configuration-path overlaps. Historical training and model/data receipts remain unchanged.",
+      "before_files": {
+        "docs/architecture.md": "880bee2e47fd5a68852e3d4dd734f76138ea638c5cd00e5005b15c16967df522"
+      },
+      "after_files": {
+        "docs/architecture.md": "d5b962d402bdbb56a7aacb630932a18d610eebb8ca2d07f6ffa860d3e2e1a1db"
       },
       "scopes": []
     }

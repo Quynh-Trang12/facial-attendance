@@ -29,6 +29,7 @@ from facial_attendance.ui.trial_profiles import REGISTRATION_RELEASE, TrialProfi
 from facial_attendance.ui.webcam_app import LiveWebcamApp
 from facial_attendance.ui.webcam_prototype import (
     Completion,
+    Envelope,
     Liveness,
     PrototypeController,
     StubAdapters,
@@ -172,6 +173,7 @@ class GuidedRegistrationTests(unittest.TestCase):
         self.now = 10.0
         self.sequence = 0
         self.inference = FakeInference()
+        self.adapters = SimpleNamespace(face_inference=self.inference)
         poses = (
             FacePose(0, 0.50),
             FacePose(0.20, 0.50),
@@ -195,7 +197,7 @@ class GuidedRegistrationTests(unittest.TestCase):
         ):
             self.profiles = TrialProfiles(
                 Mock(),
-                SimpleNamespace(face_inference=self.inference),
+                self.adapters,
                 Mock(),
                 store=self.store,
                 liveness_provenance=dict(REGISTRATION_RELEASE),
@@ -644,22 +646,91 @@ class GuidedRegistrationTests(unittest.TestCase):
         self.capture(0.2)
         self.inference.vector = unit(1)
         self.capture(0.2)
-        self.assertFalse(self.profiles.session.references)
-        self.assertTrue(self.profiles.status.get().startswith("0/5"))
+        self.assertEqual(len(self.profiles.session.references), 2)
 
-    def test_duplicate_matches_are_named_without_replacing_the_profile(self):
+    def test_active_registration_returns_unknown_without_embedding_or_matching(self):
+        request = self.observe(0.2)[1]
+        with (
+            patch.object(
+                self.inference,
+                "embed",
+                side_effect=AssertionError("Recognition must not run"),
+            ),
+            patch.object(
+                self.profiles.session.matcher,
+                "match",
+                side_effect=AssertionError("Matcher must not run"),
+            ),
+        ):
+            result = self.adapters.recognition_adapter(request)
+            self.assertFalse(result.result.accepted)
+            self.assertIsNone(result.result.person_id)
+            controller = PrototypeController()
+            controller.state = Envelope(context=request.context, ui_state="checking")
+            self.assertTrue(controller.receive(result))
+            self.assertFalse(controller.state.errors)
+            self.assertEqual(controller.state.recognition, result.result)
+        self.profiles.cancel()
+        self.inference.embed = Mock(return_value=unit(0))
+        self.adapters.recognition_adapter(request)
+        self.inference.embed.assert_called_once()
+
+    def test_registration_controller_capture_five_poses_and_save_without_matching(self):
+        with (
+            patch.object(
+                self.profiles.session.matcher,
+                "match",
+                side_effect=AssertionError("No gallery recognition"),
+            ),
+            patch.object(
+                self.profiles.session.matcher,
+                "match_threshold_only",
+                side_effect=AssertionError("No duplicate verification"),
+            ),
+        ):
+            for index in range(5):
+                token, request, _ = self.observe(0.2)
+                live = LiveController(unverified_preview=True)
+                live.token = token
+                live.controller.state = Envelope(
+                    context=request.context, ui_state="checking"
+                )
+                completion = self.adapters.recognition_adapter(request)
+                self.assertTrue(live.completed(WorkResult(token, (completion,))))
+                self.assertEqual(live.controller.state.ui_state, "preview")
+                self.assertFalse(live.controller.state.errors)
+                self.assertFalse(live.controller.state.recognition.accepted)
+                self.assertTrue(self.profiles._can_capture(self.now))
+                self.profiles.capture()
+                self.profiles.poll()
+                self.assertEqual(len(self.profiles.session.references), index + 1)
+            self.assertTrue(self.profiles._can_save(self.now))
+            self.profiles.save()
+        gallery = LocalProfileStore(self.store.path).load()
+        self.assertEqual(len(gallery.people), 1)
+        self.assertEqual(gallery.people[0].name, "Vy")
+        self.assertEqual(gallery.people[0].n_images, 5)
+        self.assertFalse(self.profiles.active)
+
+    def test_started_registration_saves_without_duplicate_identity_check(self):
         gallery = empty_gallery()
         gallery.register("existing", "Existing person", unit(0), n_images=3)
         self.store.save(gallery)
         self.profiles.session.matcher._gallery = gallery
         for _ in range(5):
             self.capture(0.2)
-        self.profiles.save()
-        self.assertIn("Existing person", self.profiles.status.get())
-        self.assertEqual(len(LocalProfileStore(self.store.path).load().people), 1)
+        with patch.object(
+            self.profiles.session.matcher,
+            "match_threshold_only",
+            side_effect=AssertionError("Duplicate check must not run"),
+        ):
+            self.profiles.save()
+        self.assertIn("saved", self.profiles.status.get())
+        self.assertEqual(len(LocalProfileStore(self.store.path).load().people), 2)
 
     def test_registration_opens_only_for_fresh_unknown_model_result(self):
         app = LiveWebcamApp.__new__(LiveWebcamApp)
+        app._generation = 1
         app.live = LiveController(unverified_preview=True)
         app.controller = app.live.controller
         app._local_workspace = True
@@ -676,13 +747,78 @@ class GuidedRegistrationTests(unittest.TestCase):
             self.inference, GalleryMatcher(empty_gallery())
         )
         app.live.completed(WorkResult(token, (adapter(request),)))
+        app.liveness_preview = Mock()
+        app.liveness_preview.current.return_value = SimpleNamespace(frame_status="live")
         self.assertTrue(app._can_start_local_registration(self.now))
+        saved = app.controller.state
+        app.live.begin_sample((1, 2), self.now + 0.05)
+        app.liveness_preview.current.return_value = None
+        self.assertTrue(app._can_start_local_registration(self.now + 0.05))
+        self.assertFalse(app._can_start_local_registration(self.now + 0.81))
+        app.controller.state = saved
+        app.live.boxes = [BOX]
+        app.live.sample_time = self.now
+        app.liveness_preview.current.return_value = SimpleNamespace(
+            frame_status="spoof"
+        )
+        self.assertFalse(app._can_start_local_registration(self.now))
+        app.liveness_preview.current.return_value = SimpleNamespace(frame_status="live")
         app._developer_mode = False
         self.assertFalse(app._can_start_local_registration(self.now))
         app._developer_mode = True
         self.assertFalse(app._can_start_local_registration(self.now + 1))
         app.live.boxes = [BOX, BOX]
         self.assertFalse(app._can_start_local_registration(self.now))
+
+    def test_registration_button_uses_confirmed_unknown_through_raw_known_handoffs(
+        self,
+    ):
+        from facial_attendance.ui.presentation import DisplayResult
+        from facial_attendance.ui.webcam_prototype import Recognition
+
+        app = LiveWebcamApp.__new__(LiveWebcamApp)
+        app._generation = 1
+        app._local_workspace = app._developer_mode = True
+        app._trial_profiles = self.profiles
+        self.profiles.cancel()
+        app.live = LiveController(unverified_preview=True)
+        app.controller = app.live.controller
+        app.liveness_preview = Mock()
+        app.presentation = Mock()
+        app.presentation.view.return_value = DisplayResult("Preview", "Unknown", "", "")
+        for index in range(20):
+            at = self.now + index * 0.1
+            app.controller.begin_capture(np.ones((240, 320, 3), np.uint8), [BOX])
+            rec = Recognition(
+                "existing" if index % 2 else None,
+                "Existing" if index % 2 else None,
+                0.8 if index % 2 else 0.5,
+                bool(index % 2),
+                source="model",
+            )
+            app.controller.state = replace(
+                app.controller.state, ui_state="preview", recognition=rec
+            )
+            app.live.sample_time = at
+            app.live.boxes = [BOX]
+            app.liveness_preview.current.return_value = SimpleNamespace(
+                frame_status="live"
+            )
+            self.assertTrue(app._can_start_local_registration(at))
+            app.live.begin_sample((1, index + 1), at + 0.03)
+            app.liveness_preview.current.return_value = None
+            self.assertTrue(app._can_start_local_registration(at + 0.03))
+        app.controller.state = replace(
+            app.controller.state, ui_state="preview", recognition=rec
+        )
+        app.liveness_preview.current.return_value = SimpleNamespace(
+            frame_status="spoof"
+        )
+        self.assertFalse(app._can_start_local_registration(at + 0.035))
+        app.presentation.view.return_value = DisplayResult(
+            "Preview", "Existing [existing]", "", "", identity_name="Existing"
+        )
+        self.assertFalse(app._can_start_local_registration(at + 0.04))
 
     def test_registration_button_can_request_or_cancel_while_waiting_for_a_face(self):
         app = LiveWebcamApp.__new__(LiveWebcamApp)
@@ -697,7 +833,7 @@ class GuidedRegistrationTests(unittest.TestCase):
         self.assertFalse(getattr(app, "_registration_requested", False))
         app._developer_mode = True
         app._show_registration()
-        self.assertTrue(app._registration_requested)
+        self.assertFalse(getattr(app, "_registration_requested", False))
         self.assertFalse(self.profiles.active)
         app._show_registration()
-        self.assertFalse(app._registration_requested)
+        self.assertFalse(getattr(app, "_registration_requested", False))
