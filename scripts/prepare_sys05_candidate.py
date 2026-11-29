@@ -44,8 +44,8 @@ def prepare(destination, with_model=False):
     paths = [
         *DOCS,
         *SCRIPTS,
-        "requirements-sys05-haar.txt",
-        "requirements-sys05-gui.txt",
+        "requirements/legacy/requirements-sys05-haar.txt",
+        "requirements/legacy/requirements-sys05-gui.txt",
     ]
     paths += [
         str(path.relative_to(ROOT))

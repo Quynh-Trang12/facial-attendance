@@ -1,5 +1,7 @@
 # UI-03 trained Face + Emotion integration delivery
 
+> **Historical record.** Status statements, commands and test counts below apply to the original revision, not to the current release. For current completion see [requirements](requirements.md); for the app use [the launch guide](attendance-demo.md).
+
 > Historical Face and Emotion integration evidence. The current app uses trained liveness and supports local registration and isolated attendance. See the [current demo guide](attendance-demo.md).
 
 > Latest GUI extension: [Standard/Developer modes and diagnostics repair](ui-03-dual-mode.md) documents the shared application, visible scrollable inspector, 299 automated tests, 47 native checks and pending owner physical verification. Historical delivery evidence below remains unchanged.
@@ -69,7 +71,7 @@ From a fresh isolated checkout of this source with Python 3.13 and Tk:
 
 ```sh
 python3.13 -m venv artifacts/ui04-runtime
-artifacts/ui04-runtime/bin/python -m pip install -r requirements-ui03-ui04.txt
+artifacts/ui04-runtime/bin/python -m pip install -r requirements/legacy/requirements-ui03-ui04.txt
 ```
 
 Current owner's webcam command (paths containing parentheses/spaces must stay quoted):
@@ -159,8 +161,8 @@ reports/ui03/remote-source-audit-20261118.json
 reports/ui03/trained-model-native-20261118-final.json
 reports/ui04/automated-tests-20261118.json
 reports/ui04/emotion-checkpoint-native-20261118.json
-requirements-ui03-ui04.txt
-requirements-ui04-emotion.txt
+requirements/legacy/requirements-ui03-ui04.txt
+requirements/legacy/requirements-ui04-emotion.txt
 scripts/check_ui03_integration.py
 scripts/check_ui04_emotion.py
 src/facial_attendance/emotion/inference.py

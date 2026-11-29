@@ -1,6 +1,6 @@
 # Final emotion integration
 
-Use [the canonical final record](emotion-finalized.md). Host input: one detected human-face crop. The adapter accepts uint8 HxWx3 RGB via predict_rgb or OpenCV BGR via predict_bgr; it handles all preprocessing internally. No frame, normalized tensor or alphabetical labels. Output: status, class_id, label, confidence, probabilities (Sad/Happy/Neutral). No calibrated confidence threshold is defined.
+The current shared application uses [ResNetEmotionInference](../src/facial_attendance/emotion/resnet_inference.py); the portable `EmotionPredictor` example below is a separate supported inference entry point for the same frozen checkpoint. Current application behavior and acceptance limits are in [the demo guide](attendance-demo.md). Use [the canonical final record](emotion-finalized.md). Host input: one detected human-face crop. The adapter accepts uint8 HxWx3 RGB via predict_rgb or OpenCV BGR via predict_bgr; it handles all preprocessing internally. No frame, normalized tensor or alphabetical labels. Output: status, class_id, label, confidence, probabilities (Sad/Happy/Neutral). No calibrated confidence threshold is defined.
 
 ```python
 from facial_attendance.emotion.final import EmotionPredictor
@@ -18,4 +18,4 @@ Checkpoint check (synthetic inference, not accuracy):
 python scripts/check_emotion_final.py --checkpoint artifacts/models/emotion/best.pt
 ```
 
-Owner checks reproduced saved probabilities for each class, RGB/BGR agreement, three-second scheduling, invalid-input rejection and stale-result invalidation. [Verification](../reports/emotion/final/verification.json). An informal single-user webcam trial was reported. Vy must still independently load the checkpoint and test the integrated application; none of the pending UI-04.7/SYS-07 cases are marked passed here.
+Owner checks reproduced saved probabilities for each class, RGB/BGR agreement, three-second scheduling, invalid-input rejection and stale-result invalidation. [Verification](../evidence/emotion/final/verification.json). An informal single-user webcam trial was reported. The checkpoint is integrated in the shared application. Independent review and complete physical UI-04.7/SYS-07 acceptance are not established by these standalone checks; see [the app verification record](attendance-demo.md#verification).

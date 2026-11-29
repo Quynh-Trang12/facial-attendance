@@ -1,7 +1,7 @@
 # Evaluation protocol
 
-Owner: chị Dung. Reviewer: Quế An. Date: 11 November 2026.
-Scope: SYS-06.1 evaluation design. This file defines the calculations and data roles; it does not claim scripts, trained-model results or webcam tests have been completed. SYS-06.2 implements and checks the calculations on known examples.
+Owner: chị Dung. Reviewer: Quế An. Original design: 11 November 2026; current module references updated 29 November 2026.
+Scope: shared calculations and data roles, with final module selection rules below. [Requirements](requirements.md) records completion, and [evaluation scripts](evaluation-scripts.md) implement saved-score calculations. Historical synthetic checks do not establish current trained-model accuracy or webcam acceptance.
 
 ## Metrics and data roles
 
@@ -9,7 +9,7 @@ Scope: SYS-06.1 evaluation design. This file defines the calculations and data r
 | --- | --- | --- | --- |
 | Face verification: classification-based and metric-learning embeddings | ROC curve and AUC, separately for cosine similarity and Euclidean distance | One fixed, seeded pair list from classification_data/val_data | All 8,805 supplied trials in verification_pairs_val.txt, in original order |
 | Face classification | Top-1 accuracy and number of evaluated images | Monitor val_data; checkpoint selection follows validation-pair AUC, not top-1 accuracy | classification_data/test_data, once for the selected classifier |
-| Liveness | ROC/AUC, spoof acceptance rate, live rejection rate and confusion matrix; attack errors by family | Official validation subjects select checkpoint and decision policy | Official test subjects; separate physical webcam cases |
+| Liveness | ROC/AUC, spoof acceptance rate, live rejection rate and confusion matrix; attack errors by family | Fixed project validation derived from official training data selects checkpoint and decision policy | Retained public-test images; separate recorded camera and physical webcam cases |
 | Emotion | Accuracy, macro F1, per-class precision/recall/F1 and support, confusion matrix | Fixed prepared validation split selects checkpoint | Fixed prepared test split |
 
 Training data fits weights and any learned preprocessing. Validation selects hyperparameters, checkpoints and thresholds. Lock those choices before final testing. If final-test results influence a change, disclose the reuse and do not call the revised result an untouched independent test. Do not apply random training augmentation during evaluation.
@@ -25,7 +25,7 @@ Training data fits weights and any learned preprocessing. Validation selects hyp
 
 ### Face overlap and limitations
 
-The raw-data audit found identical files across partitions. FAC-01.4 selected option C: filter classification partitions without moving or refilling images, preserve all official trials, and record shared-identity evidence. At the referenced revision, fixture checks pass but full-data filtering/audit results and reviewer confirmation are pending. Record the actual exclusion-list hash and measured partition counts for every evaluated run. Do not claim zero overlap before the full-data checks pass. Without verified filtering, disclose known overlap. Even zero file-hash overlap does not establish unseen identities; validation classification identities are shared with training.
+The raw-data audit found identical files across partitions. The face preparation protocol filters classification partitions without moving or refilling images and preserves all official trials. Consult [FAC-02 evidence](../evidence/FAC-02/README.md) and [the recorded comparison](../evidence/FAC-05/README.md) for preparation and evaluation records, rather than treating the original design-stage pending status as current. Record exclusion-list hashes and measured counts for each run. File-hash filtering does not establish unseen identities; classification validation identities are shared with training, and official-trial identity independence is unverified.
 
 ## Liveness
 
@@ -37,21 +37,21 @@ At the locked decision policy, report:
 - Live rejection rate: live attempts returned as spoof / all live attempts.
 - Uncertain and capture/processing failure counts and rates separately, with explicit denominators. Also report genuine-user blocking as all live attempts that did not produce live / all live attempts. Do not hide failures by dropping them from operational results.
 
-Keep a true-label versus predicted-status table, including uncertain/failure outcomes. Report scored-image ROC/AUC separately from operational outcomes and state how many samples had no usable score. Break down spoof results by print and screen; webcam results additionally distinguish screen_photo and video_replay. Each webcam attempt evaluates one captured image, not motion or averaged frame predictions.
+Keep a true-label versus predicted-status table, including uncertain/failure outcomes. Report scored-image ROC/AUC separately from operational outcomes and state how many samples had no usable score. Break down spoof results by print and screen; webcam results additionally distinguish screen_photo and video_replay. The shared evaluator can score individual image attempts. Recorded-clip inference and the current webcam application use different aggregation rules; [the app contract](attendance-demo.md#how-verification-works) defines median batches, temporal liveness and same-capture attendance checks. Report these results separately.
 
 Follow LIV-02: p_spoof >= t_spoof means spoof; below it, live requires the recorded quality/confidence checks, otherwise uncertain. Missing models or policy settings cannot authorize genuine attendance. Preserve official subject partitions and keep known related media together.
 
-**Pending owner decision:** LIV-04 must specify the checkpoint-selection metric, threshold-selection objective, quality/confidence rules and any tie-breaking rule using validation data before final testing. No numeric threshold or optimal checkpoint is claimed here. Freeze and version the complete policy for test and webcam use.
+The selected model is AENet-Full epoch 18. Validation selects the threshold where APCER and BPCER are closest, breaking ties by lower ACER and then lower threshold. Checkpoint selection minimizes validation ACER, then binary loss and earlier epoch. The deployed threshold is 0.46483826637268066. See [training and selection](liveness-training-and-evaluation.md#model-and-training-procedure) for the frozen policy and test-exposure limitations; webcam quality and temporal rules are separately documented in the app guide.
 
 ## Emotion
 
-Use the [three-class dataset protocol](emotion-3class.md) and [loader contract](emotion-loader.md). Labels: 0=Negative (angry, disgust, fear, sad), 1=Neutral, 2=Positive (happy); Surprise is excluded. Preserve the prepared 19,573 train / 4,891 validation / 6,283 test images. Manifest SHA-256: 79490d419bc9f4c05042dbdd3fcf76921bffdd73d22f855cd565ce9631c8386b.
+Use the [final Sad/Happy/Neutral dataset and model record](emotion-finalized.md), not the historical aggregate-class protocol. Labels are Sad=0, Happy=1, Neutral=2. The fixed quality-filtered dataset contains 12,903 training, 3,217 validation and 4,133 test images; preserve its manifest and recorded membership. Geometry screening included test images before scoring.
 
-Select the checkpoint with highest validation macro F1 across all three classes; break exact ties using lower validation cross-entropy, then earlier epoch. Macro F1 is the unweighted mean of the three class F1 scores. Use zero_division=0 for undefined precision/recall/F1, and list all three classes explicitly.
+Select the checkpoint by highest validation Neutral F1; break ties using higher macro F1, lower cross-entropy loss and earlier epoch. Epoch 10 was selected and frozen before the retained test evaluation. Macro F1 is the unweighted mean of all three class F1 scores; list all classes explicitly and use zero_division=0 for undefined values.
 
-Predict the argmax of the three logits. Report maximum softmax probability as confidence without a calibration claim. There is no confidence threshold or uncertain class in this baseline; record threshold=null. Any later rejection policy needs a documented validation-only selection rule before final testing.
+Predict the argmax of the three logits. Maximum softmax probability is confidence without a calibration claim. No calibrated confidence threshold or uncertain expression class is defined. Missing, invalid or stale app inputs are unavailable states, not another learned expression class.
 
-Report the selected model's final test metrics once, with confusion-matrix rows=true and columns=predicted in Negative, Neutral, Positive order. Original label errors, near-duplicate and identity overlap are not ruled out. These scores describe a three-class FER2013 task, not the original seven-class benchmark or a person's mood.
+Report accuracy, macro F1, per-class precision/recall/F1 and support, with confusion-matrix rows=true and columns=predicted in Sad, Happy, Neutral order. Saved checkpoint reload reproduced all 3,217 validation predictions before testing. Original annotation errors, near-duplicate and identity overlap are not ruled out. These scores describe quality-filtered three-class FER2013, not the original seven-class benchmark, actual feelings or measured webcam accuracy. Test reuse must be disclosed for later experiments.
 
 ## Reproducible outputs
 

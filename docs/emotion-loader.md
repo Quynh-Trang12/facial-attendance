@@ -1,5 +1,7 @@
 # Emotion data loader
 
+> **Historical record.** Status statements, commands and test counts below apply to the original revision, not to the current release. For current completion see [requirements](requirements.md); for the app use [the launch guide](attendance-demo.md).
+
 The loader reads the prepared three-class dataset and its manifest. It does not create new
 splits or change labels. Configuration is in `configs/emotion.toml`.
 
@@ -43,7 +45,7 @@ training order. Existing evidence files are never overwritten.
 
 For a new environment, follow `docs/setup.md` and the selected CPU/CUDA profile. A notebook
 kernel also needs `ipykernel`; this is notebook tooling, not part of the model itself.
-Use `notebooks/emotion_data_loader.ipynb` for visible batches and image/target examples.
+Use `notebooks/legacy/emotion_data_loader.ipynb` for visible batches and image/target examples.
 Face previews are local; clear those outputs before publishing the notebook.
 
 ## Use from training code

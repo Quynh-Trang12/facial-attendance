@@ -1,5 +1,7 @@
 # SYS-05 — Automatic live webcam prototype
 
+> **Historical record.** Status statements, commands and test counts below apply to the original revision, not to the current release. For current completion see [requirements](requirements.md); for the app use [the launch guide](attendance-demo.md).
+
 The dropdown/freeze workflow has been superseded by an automatic attendance
 preview. This local redesign is based on `39ac3df` on
 `feature/sys-05-webcam-gui-stubs`; it has **no new review-candidate commit**.
@@ -145,7 +147,7 @@ checks found the same 4.13 wheel usable. This is evidence about those tested
 wheels, not a guarantee about all OpenCV distributions.
 
 Keep `requirements.txt`, the shared environment and its OpenCV pin unchanged.
-`requirements-sys05-haar.txt` retains its compatibility filename and contains
+`requirements/legacy/requirements-sys05-haar.txt` retains its compatibility filename and contains
 only the isolated OpenCV pin, now used for both Haar and YuNet.
 `--no-deps --target artifacts/sys05-haar` uses the project's existing NumPy,
 Pillow and Tk without replacing shared packages. Installation is explicit;
@@ -162,7 +164,7 @@ If Tk is missing, install a Python 3.13 distribution with working Tk support.
 
 ```sh
 # Once, only if the isolated wheel is absent:
-.venv/bin/python -m pip install --no-deps --only-binary=:all: --target artifacts/sys05-haar -r requirements-sys05-haar.txt
+.venv/bin/python -m pip install --no-deps --only-binary=:all: --target artifacts/sys05-haar -r requirements/legacy/requirements-sys05-haar.txt
 
 # Verify that imports come from the isolated target and the classifier loads:
 PYTHONPATH=artifacts/sys05-haar:src .venv/bin/python -c "from pathlib import Path; import importlib.metadata as md, cv2; p=Path(cv2.data.haarcascades)/'haarcascade_frontalface_default.xml'; assert md.version('opencv-python') == '4.13.0.92'; assert Path(cv2.__file__).resolve().is_relative_to(Path('artifacts/sys05-haar').resolve()); assert p.is_file() and not cv2.CascadeClassifier(str(p)).empty(); print(cv2.__version__, cv2.__file__, p)"
@@ -191,7 +193,7 @@ to camera 0 after the unavailable-camera test and check that it opens again.
 
 ```powershell
 # Once, only if the isolated wheel is absent:
-.venv\Scripts\python.exe -m pip install --no-deps --only-binary=:all: --target artifacts/sys05-haar -r requirements-sys05-haar.txt
+.venv\Scripts\python.exe -m pip install --no-deps --only-binary=:all: --target artifacts/sys05-haar -r requirements/legacy/requirements-sys05-haar.txt
 
 $env:PYTHONPATH = 'artifacts/sys05-haar;src'
 .venv\Scripts\python.exe -c "from pathlib import Path; import importlib.metadata as md, cv2; p=Path(cv2.data.haarcascades)/'haarcascade_frontalface_default.xml'; assert md.version('opencv-python') == '4.13.0.92'; assert Path(cv2.__file__).resolve().is_relative_to(Path('artifacts/sys05-haar').resolve()); assert p.is_file() and not cv2.CascadeClassifier(str(p)).empty(); print(cv2.__version__, cv2.__file__, p)"

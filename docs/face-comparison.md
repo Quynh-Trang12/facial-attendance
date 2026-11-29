@@ -1,6 +1,6 @@
 # Face approach comparison
 
-This page fixes how the classification-based model (FAC-03) and the metric-learning model (FAC-04) are compared on face verification, before any official score is computed (FAC-05.1). It names the two runs, the conditions they must share, the score and its direction, and which data may select what. FAC-05.2 computes the numbers; FAC-05.3 to FAC-05.5 review and report them.
+The comparison has been completed; [FAC-05 evidence](../evidence/FAC-05/README.md) contains the recorded results and selected model. This page retains the protocol fixed before scoring for comparing the classification-based model (FAC-03) and metric-learning model (FAC-04). It names the two runs, the conditions they must share, the score and its direction, and which data may select what. FAC-05.2 computes the numbers; FAC-05.3 to FAC-05.5 review and report them.
 
 It builds on rules that already exist and does not repeat them:
 

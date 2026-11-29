@@ -1,5 +1,7 @@
 # Que An Face Recognition Evaluation / SANDBOX
 
+> **Historical record.** Status statements, commands and test counts below apply to the original revision, not to the current release. For current completion see [requirements](requirements.md); for the app use [the launch guide](attendance-demo.md).
+
 Prepared 21 November 2026 in `feature/ui03-ui04-emotion-integration`. This standalone owner-operated tool evaluates recognition only. **No physical evaluation has been performed by the implementation agent.** Generated-input checks establish mechanics, not webcam accuracy or independent approval.
 
 The subsequent [status panel stability correction](ui-03-sandbox-panel-stability.md) documents fixed field positions, measured layout changes, regression checks and the targeted owner retest. Current result invalidation and model policy remain unchanged.

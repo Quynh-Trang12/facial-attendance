@@ -1,5 +1,7 @@
 # Three-class FER2013
 
+> **Historical record.** Status statements, commands and test counts below apply to the original revision, not to the current release. For current completion see [requirements](requirements.md); for the app use [the launch guide](attendance-demo.md).
+
 Model targets: Negative=0, Neutral=1, Positive=2.
 
 | Target | Source emotions |
@@ -27,7 +29,7 @@ python scripts/prepare_emotion_3class.py --selection-root data/processed/express
 The first command selects and deduplicates source images while preserving expression labels.
 The second aggregates their training targets. Neither command trains a six-class model.
 Both refuse to overwrite existing outputs. Use `py -3.13` if it selects your project interpreter.
-The selection command reads `paths.emotion_data` from `configs/project.toml`; use `--data-root`
+The selection command reads `paths.emotion_data` from `configs/paths.toml`; use `--data-root`
 for another extracted location. Relative arguments resolve from the repository root.
 
 If the verified selection already exists at `data/processed/emotion_6class/`, the aggregation
@@ -51,7 +53,7 @@ all source and copied hashes are checked. Exact duplicate pixels cannot cross ou
 `manifest.csv` records every source image, source emotion, target class, split and exclusion.
 `emotion_mapping.json` and `label_mapping.json` define aggregation and model IDs. `summary.json`
 records measured counts, settings, input/code hashes and limitations. The notebook at
-`notebooks/emotion_eda.ipynb` contains source analysis and the final three-class distribution.
+`notebooks/legacy/emotion_eda.ipynb` contains source analysis and the final three-class distribution.
 
 The groups are an experimental label definition, not a direct measurement of mood or mental
 health. Original label errors may remain. No full visual, identity or near-duplicate review

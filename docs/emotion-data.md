@@ -1,6 +1,8 @@
 # Revised FER2013 dataset
 
-The original dataset is read from `paths.emotion_data` in `configs/project.toml`.
+> **Historical record.** Status statements, commands and test counts below apply to the original revision, not to the current release. For current completion see [requirements](requirements.md); for the app use [the launch guide](attendance-demo.md).
+
+The original dataset is read from `paths.emotion_data` in `configs/paths.toml`.
 The revised dataset is written to `data/processed/emotion/`. Raw files stay unchanged.
 
 ## Current entry point

@@ -1,5 +1,7 @@
 # Emotion baseline review package
 
+> **Historical record.** Status statements, commands and test counts below apply to the original revision, not to the current release. For current completion see [requirements](requirements.md); for the app use [the launch guide](attendance-demo.md).
+
 Owner: chị Dung. Independent reviewer: Vỹ. Status: submitted for EMO-04.3 review; not independently accepted. No final test or webcam results are claimed.
 
 ## Current entry point

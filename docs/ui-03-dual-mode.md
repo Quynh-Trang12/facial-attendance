@@ -1,5 +1,7 @@
 # UI-03 / UI-04 dual-mode GUI and diagnostics repair
 
+> **Historical record.** Status statements, commands and test counts below apply to the original revision, not to the current release. For current completion see [requirements](requirements.md); for the app use [the launch guide](attendance-demo.md).
+
 > Historical UI-03 verification for the earlier simulated-liveness build. See the [current demo guide](attendance-demo.md) for the trained webcam and review interface.
 
 Prepared 18 November 2026 in the existing `feature/ui03-ui04-emotion-integration` worktree. **Owner physical verification is pending.** This implements presentation and diagnostics only. No independent reviewer approval, trained liveness, genuine enrollment or recorded attendance is claimed.

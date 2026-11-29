@@ -1,0 +1,4 @@
+# Historical isolated UI-04 Emotion runtime; not the current app setup.
+# Shared NumPy/Pillow/OpenCV pins come from the GUI profile in this directory.
+-r requirements-sys05-gui.txt
+torch==2.13.0

@@ -1,5 +1,7 @@
 # Historical SYS-05 verification — 39ac3df
 
+> **Historical record.** Status statements, commands and test counts below apply to the original revision, not to the current release. For current completion see [requirements](requirements.md); for the app use [the launch guide](attendance-demo.md).
+
 Archived verbatim from `39ac3df:docs/sys-05-phase-1.md`. This describes
 the superseded dropdown/freeze workflow. Dates, Windows observations and
 test results below are historical evidence, not verification of the new

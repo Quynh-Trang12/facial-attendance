@@ -2979,7 +2979,7 @@ def main(argv=None) -> int:
                 workspace_root = LOCAL_ARTIFACTS.parent
                 attendance_path = args.attendance_db or (
                     load_paths(
-                        workspace_root / "configs/project.toml", root=workspace_root
+                        workspace_root / "configs/paths.toml", root=workspace_root
                     ).attendance
                     / "attendance.sqlite3"
                 )

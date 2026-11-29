@@ -69,7 +69,7 @@ Expected: exit code 0 and JSON `status=PASS`. The script prints the dataset root
 python scripts/check_face_data.py --output evidence/runs/FAC-01/local-review.json
 ```
 
-This reads `paths.face_data` from [project.toml](../configs/project.toml).
+This reads `paths.face_data` from [paths.toml](../configs/paths.toml).
 
 </details>
 

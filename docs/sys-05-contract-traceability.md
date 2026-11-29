@@ -1,5 +1,7 @@
 # SYS-05 owner-side SYS-02 / UI-02 traceability — 16 November 2026
 
+> **Historical record.** Status statements, commands and test counts below apply to the original revision, not to the current release. For current completion see [requirements](requirements.md); for the app use [the launch guide](attendance-demo.md).
+
 This is implementation verification by the owner-side work session, not Trang's
 independent review. The implementation remains a non-persistent demonstration.
 All 131 tests passed in the existing runtime and a fresh minimal runtime; the

@@ -58,6 +58,10 @@ python -c "import sys; print(sys.executable); print(sys.version)"
 python -m pip --version
 ```
 
+## Dependency and configuration files
+
+Use [the dependency profile index](../requirements/README.md) to distinguish current CPU/CUDA installation from historical isolated GUI environments. [The configuration index](../configs/README.md) explains each TOML file and the final Emotion JSON configuration. Different training schemas and device profiles are intentionally separate.
+
 ## 3. Check the device
 
 After activation, the same command works on all supported OSs:
@@ -287,7 +291,7 @@ Current native checks cover Linux CPU behavior and one selected-checkpoint CUDA 
 
 ### Dataset configuration
 
-[project.toml](../configs/project.toml) resolves relative locations from the repository root. CLI `--data-root`, `--cache-dir` and `--config` options select existing storage or another configuration; they do not imply moving data. Use [storage guidance](../data/README.md) and keep secrets out of source/output.
+[paths.toml](../configs/paths.toml) resolves relative locations from the repository root. CLI `--data-root`, `--cache-dir` and `--config` options select existing storage or another configuration; they do not imply moving data. Use [storage guidance](../data/README.md) and keep secrets out of source/output.
 
 <a id="execution-evidence-and-review-records"></a>
 

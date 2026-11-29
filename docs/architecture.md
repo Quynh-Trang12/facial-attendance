@@ -1,67 +1,51 @@
-# Architecture
+# System architecture
 
-[facial_attendance](../src/facial_attendance/) separates recognition, liveness, emotion and UI code. Configuration/runtime checks are shared.
+The current application combines three independently trained modules in a local Tk webcam interface: Face verification, Liveness and facial-expression recognition. [Run commands and the user workflow](attendance-demo.md) are separate from model training and evaluation. The selected inference checkpoints and YuNet locator are bundled; raw training datasets are not needed to launch the app.
 
-- [Recognition](../src/facial_attendance/recognition/): Identity recognition and verification; classification/pair loaders and acquisition
-- [Liveness](../src/facial_attendance/liveness/): Dataset audit, model training, frozen evaluation and image/frame inference
-- [Emotion](../src/facial_attendance/emotion/): Expression inference
-- [UI](../src/facial_attendance/ui/): Webcam display, registration and attendance integration
-- [Configuration](../src/facial_attendance/config.py): Resolve paths from [project.toml](../configs/project.toml), including external storage
-- [Environment checks](../src/facial_attendance/environment.py): Version/device policy; lazy loading of numerical checks keeps help and failed-install reports usable
+## Runtime components
 
-The attendance flow detects/crops a face, checks liveness and identity, predicts emotion and updates the UI. Recognition uses tight detector-box crops in the local workspace; liveness/emotion keep their own training preprocessing. Tagged local profile storage rejects square-crop databases. Preview results are informational; dedicated same-capture temporal verification supplies the attendance policy only in the explicitly isolated test mode. Only a verified identity with accepted liveness may record attendance. The application owns tracking, registration and the final action; model scores alone do not implement that flow.
+| Component | Responsibility and code |
+| --- | --- |
+| Application and workers | [webcam_app.py](../src/facial_attendance/ui/webcam_app.py) owns startup, modes, sessions, UI updates and capture context. [camera_source.py](../src/facial_attendance/ui/camera_source.py) supplies webcam frames; [live_preview.py](../src/facial_attendance/ui/live_preview.py) coordinates background detection/inference and rejects stale results. |
+| Face location | The released [YuNet locator](../src/facial_attendance/liveness/models/face_detector.py) supplies face boxes and five landmarks. It is an auxiliary pretrained detector, not the trained identity, spoof or expression classifier. |
+| Face verification | [FaceInference](../src/facial_attendance/recognition/inference.py) loads the selected metric-learning ResNet-18 and produces embeddings. [GalleryMatcher](../src/facial_attendance/recognition/gallery_matching.py) compares enrolled templates using cosine similarity and the [gallery decision rules](../configs/recognition.toml). |
+| Liveness | [ReleasedLiveness](../src/facial_attendance/ui/liveness_preview.py) connects YuNet and the selected AENet-Full epoch-18 [adapter](../src/facial_attendance/liveness/inference/liveness_adapter.py) to the UI. Raw frame predictions, median preview batches and temporal attendance evidence are separate. |
+| Expression recognition | [TrainedEmotionAdapter](../src/facial_attendance/ui/emotion_adapter.py) selects the checkpoint-bound [ResNetEmotionInference](../src/facial_attendance/emotion/resnet_inference.py). The final epoch-10 ResNet-18 predicts Sad=0, Happy=1, Neutral=2 at a three-second interval. |
+| Enrollment and storage | [trial_profiles.py](../src/facial_attendance/ui/trial_profiles.py) manages reference capture; [registration_pose.py](../src/facial_attendance/ui/registration_pose.py) checks landmark-based poses; [LocalProfileStore](../src/facial_attendance/ui/local_profile_store.py) persists compatible templates. |
+| Attendance authorization | [AttendanceVerification](../src/facial_attendance/attendance/verification.py) validates fresh, matching identity/liveness evidence and temporal admission. [AttendanceService](../src/facial_attendance/attendance/service.py) and [AttendanceStore](../src/facial_attendance/attendance/store.py) control duplicate-protected SQLite writes. |
+| Diagnostics | [runtime_trace.py](../src/facial_attendance/ui/runtime_trace.py) writes local timing/context events independently of the UI. Diagnostic history and displayed predictions do not authorize attendance. |
 
-## Liveness architecture and code reading route
+## Capture, inference and attendance flow
 
-- [models](../src/facial_attendance/liveness/models/): Backbone, task heads/losses, teachers and detector
-- [datasets](../src/facial_attendance/liveness/datasets/): Source crops/labels, frozen row selection and cache alignment
-- [training](../src/facial_attendance/liveness/training/): Seeded batches, optimization, validation and resumable state
-- [experiments](../src/facial_attendance/liveness/experiments/): Construct matched configurations and dispatch training
-- [audit](../src/facial_attendance/liveness/audit/): Integrity, duplicate/crop review and selection checks
-- [evaluation](../src/facial_attendance/liveness/evaluation/): Metrics, saved-score diagnostics and plots
-- [inference](../src/facial_attendance/liveness/inference/): Face/frame predictions and temporal admission
+1. Camera capture supplies the latest frame while preview continues. A detection worker finds the face box and landmarks. Missing/multiple faces or changed capture context invalidate prior verification.
+2. A request binds the original frame and box to its attempt, action, capture and face identifiers. Each model applies its own preprocessing; there is no shared normalized tensor. Local recognition uses tight detector boxes with its 64×64 RGB transform; liveness uses its RGB 224×224 transform, and Emotion uses grayscale repeated into three normalized 224×224 channels.
+3. Background inference returns context-bound results. The released liveness evaluator scores the crop and runs the Face/Emotion preview adapters. The UI accepts only relevant, timely completions. CPU is the default; CUDA is optional for released liveness and YuNet, while Face and Emotion retain CPU routes.
+4. Liveness preview aggregates fixed, non-overlapping batches of 45 valid completions. Raw predictions also supply temporal evidence. A displayed previous result or batch history does not substitute for fresh same-capture authorization.
+5. In explicit isolated attendance-test mode, a recognized identity must satisfy the temporal gate and a fresh median live decision on the same capture. The service checks session/context and prevents duplicate person/session records before the database transaction. Ordinary preview or attendance controls alone do not enable recording. Expression output is informational and never affects eligibility.
 
-UI, attendance and CLI import the model and detector from models and the adapter and temporal gate from inference. Each component has one implementation; the old root-level duplicates have been removed.
+Face-size filtering can reject a crop as uncertain before liveness scoring; pose and image-quality diagnostics provide observations rather than physical distance or lighting measurements. [The app guide](attendance-demo.md#how-verification-works) describes the operational checks.
 
-Models do not import datasets/training/experiments; datasets do not import training/experiments; training does not import experiment policy. [dataset_files.py](../src/facial_attendance/liveness/dataset_files.py) shares path, checksum and snapshot helpers. Tests protect these dependency boundaries.
+## Registration and modes
 
-### Run the supported entry point
+**Developer Mode** owns registration and technical review. Five guided references must each pass their own liveness and pose checks; their embeddings form an averaged identity template. The gallery rejects duplicate enrollment and incompatible model/crop metadata. **Standard Mode** serves recognition and attendance. Profile and attendance databases are separate; tight-box profiles cannot reuse earlier square-crop databases.
 
-[run_liveness_notebook.py](../scripts/run_liveness_notebook.py) dispatches inspect, audit, inference and specialized training actions. Use the [inference/inspection guide](liveness-training-and-evaluation.md#portable-inference-and-saved-inspection) or [frozen-data audit](liveness-data-preparation-and-audit.md#audit-the-current-frozen-selection) for complete commands and prerequisites.
+Older classes and helpers retain names such as `StubAdapters` and `TrainedPreviewAdapters` for compatibility with controlled demonstrations. Those names do not mean the released workspace uses simulated liveness: its evaluator is replaced by `ReleasedLiveness`, and dedicated attendance verification controls real test writes. Historical simulated and checkpoint-comparison modes remain distinct from the selected release.
 
-| Action | CLI | Experiment | Training engine |
-| --- | --- | --- | --- |
-| train-source | [AENet CLI](../scripts/training/train_liveness_aenet.py) | [AENet experiment](../src/facial_attendance/liveness/experiments/aenet_experiment.py) | [AENet training](../src/facial_attendance/liveness/training/aenet_training.py) |
-| train-baseline | [Binary CLI](../scripts/training/train_liveness_binary.py) | [binary experiment](../src/facial_attendance/liveness/experiments/binary_experiment.py) | [binary training](../src/facial_attendance/liveness/training/binary_training.py) |
-| train-multitask | [Multitask CLI](../scripts/training/train_liveness_multitask.py) | [multitask experiment](../src/facial_attendance/liveness/experiments/multitask_experiment.py) | [multitask training](../src/facial_attendance/liveness/training/multitask_training.py) |
+## Training and evaluation architecture
 
-AENet owns the current four-configuration comparison and 15→25 continuation. The other two are bounded baseline experiments. Training options follow `--` on the shared CLI.
+Training and dataset preparation run outside the webcam event loop. Face scripts train classification and triplet-loss embedding approaches, compare cosine/Euclidean ROC/AUC, and select the deployed model using validation data. Liveness compares binary, semantic, geometric and full AENet configurations; auxiliary teacher targets are training inputs, while deployment uses the binary head. Emotion fine-tunes an ImageNet-initialized ResNet-18 on the fixed quality-filtered FER2013 Sad/Happy/Neutral dataset. Its [final guide](emotion-finalized.md) owns preprocessing, configuration and results.
 
-### Interview reading route
+The liveness package separates [models](../src/facial_attendance/liveness/models/), [datasets](../src/facial_attendance/liveness/datasets/), [training](../src/facial_attendance/liveness/training/), [experiments](../src/facial_attendance/liveness/experiments/), [audit](../src/facial_attendance/liveness/audit/), [evaluation](../src/facial_attendance/liveness/evaluation/) and [inference](../src/facial_attendance/liveness/inference/). Shared [file/checksum helpers](../src/facial_attendance/liveness/dataset_files.py) bind inputs and saved source snapshots. Recorded clips, individual images and webcam temporal gates have different evaluation semantics.
 
-Start with the [notebook results and error gallery](../notebooks/liveness-training-and-evaluation.ipynb), then follow the path you need:
+## Configuration, artifacts and notebooks
 
-| Path | Read in order | What to explain |
-| --- | --- | --- |
-| Attendance decision | [liveness_adapter.py](../src/facial_attendance/liveness/inference/liveness_adapter.py), [face_detector.py](../src/facial_attendance/liveness/models/face_detector.py), [binary_model.py](../src/facial_attendance/liveness/models/binary_model.py), [temporal_liveness.py](../src/facial_attendance/liveness/inference/temporal_liveness.py) | RGB/BGR conversion, locator boxes, checkpoint preprocessing/threshold and consecutive-frame admission |
-| Model and supervision | [multitask_model.py](../src/facial_attendance/liveness/models/multitask_model.py): `forward_tasks`, `multitask_loss` | Shared features, enabled heads, weighted losses and binary-only deployment |
-| Experiment assembly | [aenet_experiment.py](../src/facial_attendance/liveness/experiments/aenet_experiment.py): `FullTrainingConfig`, `run_full_training` | Frozen row selection, teacher alignment, matched initialization and enabled supervision |
-| Weight updates and resume | [aenet_training.py](../src/facial_attendance/liveness/training/aenet_training.py): `train_aenet`; [multitask_training.py](../src/facial_attendance/liveness/training/multitask_training.py): `train_multitask_epoch` | Completed-update cursor, optimizer/RNG restoration and gradients for selected tasks |
-| Dataset and replay | [source_dataset.py](../src/facial_attendance/liveness/datasets/source_dataset.py), [reviewed_cache.py](../src/facial_attendance/liveness/datasets/reviewed_cache.py), [batching.py](../src/facial_attendance/liveness/training/batching.py) | Source crop recipe, original row identities and worker-independent epoch replay |
-| Selection and archives | [validation.py](../src/facial_attendance/liveness/training/validation.py), [checkpoints.py](../src/facial_attendance/liveness/training/checkpoints.py) | Validation-only operating point, tie-breaking, deployment export and complete resume archives |
+- [paths.toml](../configs/paths.toml): repository-relative data/cache/output locations, resolved by [load_paths](../src/facial_attendance/config.py). [Other configuration files](../configs/README.md) have separate component responsibilities.
+- `artifacts/models/` and `artifacts/detectors/`: bundled selected inference files. `data/`: external datasets and caches. Generated profile, attendance and trace databases stay local under `artifacts/`.
+- [evidence](../evidence/README.md): selected results and verification records, attributed to their producing inputs and revision. The [release inventory](../configs/liveness-release.json) records distributed input paths and checksums.
+- [Final Emotion notebooks](emotion-finalized.md#reproduction-and-evidence) and the two Liveness notebooks support preparation, reproduction and saved inspection. [Legacy emotion notebooks](../notebooks/legacy/README.md) preserve retired aggregate-class experiments.
 
-Recorded clips use median sampled scores; tracked attendance streams use the temporal gate. Teachers supply pseudo-targets during training, while deployment consumes the binary classifier.
+## Interview reading route
 
-### Source snapshots and evidence
+Start with the [app walkthrough](attendance-demo.md), then follow the component you need: [face models and comparison](face-models.md), [liveness training/inference](liveness-training-and-evaluation.md), [final Emotion model](emotion-finalized.md), and [attendance verification](../src/facial_attendance/attendance/verification.py). For a capture-level failure, follow its identifiers through detection, model completion, temporal verification and the [local trace](attendance-demo.md#runtime-trace-and-diagnosis).
 
-Snapshots retain package-relative source paths and verify copied bytes. Resume accepts only explicit before/after fingerprints and matching data, weights, optimizer/RNG state and cursor. Historical reports retain their original producing source and inputs. The [release inventory](../configs/liveness-release.json) and [verification receipt](../evidence/liveness/package-refactor/verification.json) distinguish current implementation checks from original model results.
-
-### Reading comments and contracts
-
-Docstrings explain responsibility and input/output/failure contracts. Inline comments explain consequential reasons, such as keeping image/teacher-map row alignment, restoring RNG after epoch seeding, or preventing a fast frame burst from satisfying elapsed-time admission. Conventional assignments and accessors need no syntax narration.
-
-### Specialized scripts and verification limits
-
-Scripts share phase folders; feature-qualified names such as [train_liveness_aenet.py](../scripts/training/train_liveness_aenet.py) distinguish module ownership. Shared environment/notebook helpers stay at the script root. Tests use liveness/recognition packages with shared configuration/runtime tests at the test root; discovery runs from the repository root.
-
-Native current checks are Linux CPU tests/inspection and selected-checkpoint CPU inference, plus one CUDA face-crop inference run. They do not establish a new full GPU training result, native Windows/macOS/Colab execution, live webcam behavior or unchanged speed. [Setup](setup.md#platform-verification) separates configured targets and historical platform evidence.
+Implemented features and measured results are summarized in [requirements](requirements.md). Historical test totals and webcam observations apply to their own revisions; comprehensive acceptance of the latest integrated workflow remains pending.

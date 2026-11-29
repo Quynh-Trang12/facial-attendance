@@ -1,5 +1,7 @@
 # Emotion-only integration record — 18 November 2026
 
+> **Historical record.** Status statements, commands and test counts below apply to the original revision, not to the current release. For current completion see [requirements](requirements.md); for the app use [the launch guide](attendance-demo.md).
+
 > Historical Emotion-only scope and reports below. Current Face + Emotion implementation, launch commands, acceptance status and review inventory are in [the UI-03 delivery](ui-03-integration-delivery.md). The local Emotion path below is updated to its renamed file; old reports retain the paths actually used at their creation.
 
 ## Current entry point
@@ -51,7 +53,7 @@ From the isolated worktree root on macOS:
 
 ```sh
 python3.13 -m venv artifacts/ui04-runtime
-artifacts/ui04-runtime/bin/python -m pip install -r requirements-ui04-emotion.txt
+artifacts/ui04-runtime/bin/python -m pip install -r requirements/legacy/requirements-ui04-emotion.txt
 FA_EMOTION_CHECKPOINT="/Users/elvyx/Downloads/best(Dung).pt" PYTHONPATH=src artifacts/ui04-runtime/bin/python -m unittest discover -s tests -v
 ```
 
@@ -70,7 +72,7 @@ Windows PowerShell, from this branch's repository root with a local checkpoint a
 
 ```powershell
 py -3.13 -m venv artifacts/ui04-runtime
-.\artifacts\ui04-runtime\Scripts\python.exe -m pip install -r requirements-ui04-emotion.txt
+.\artifacts\ui04-runtime\Scripts\python.exe -m pip install -r requirements/legacy/requirements-ui04-emotion.txt
 $env:PYTHONPATH = "src"
 $env:FA_EMOTION_CHECKPOINT = "C:\Models\emotion\best(Dung).pt"
 .\artifacts\ui04-runtime\Scripts\python.exe -m unittest discover -s tests -v
@@ -110,7 +112,7 @@ Tests cover hash rejection before deserialization, metadata/state mismatch, exac
 | `src/facial_attendance/ui/live_preview.py`, `src/facial_attendance/ui/webcam_app.py` | Optional mixed GUI/CLI labels and model information within existing workers |
 | `configs/ui03-recognition-selection.json`, `src/facial_attendance/recognition/contracts.py` | FAC-05 decision binding and pure face/enrollment design guards |
 | `tests/test_ui03_contracts.py`, `tests/test_emotion_integration.py` | Contract/runtime/error/regression tests, including actual local weights |
-| `requirements-ui04-emotion.txt` | Isolated optional inference runtime pins |
+| `requirements/legacy/requirements-ui04-emotion.txt` | Isolated optional inference runtime pins |
 | `scripts/check_ui04_emotion.py`, `reports/ui04/emotion-checkpoint-native-20261118.json`, `reports/ui04/automated-tests-20261118.json` | Reproducible checkpoint/native verification and actual test reports |
 | Three `docs/ui-03-*` / `docs/ui-04-*` documents in this delivery | Design, scope, setup, blockers, tests and acceptance guidance |
 

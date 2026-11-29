@@ -53,3 +53,11 @@ No model weights, gallery thresholds, dataset partitions or original experiment 
 The four root-level liveness files for binary_model, face_detector, inference and temporal_liveness were removed, together with the compatibility-only test. UI, attendance and CLI import the canonical packages directly. No current source, script, test or notebook imports the removed module paths; historical source-transition records retain their original attribution.
 
 Verification after removal: the complete Linux suite passed with 924 discovered tests, 911 passed and 13 skipped. Ruff lint/format, release fingerprints and saved liveness notebook inspection passed. Native GUI and other-OS limits above remain unchanged.
+
+## Selected reports relocated on 29 November 2026
+
+- [Final Emotion evidence](emotion/final/): frozen Sad/Happy/Neutral model configuration, dataset summary, training history, validation and held-out results, plots and adapter verification.
+- [SYS-05 benchmarks](SYS-05/2026-11-29/): YuNet CPU/CUDA timings, liveness preview timings and saved camera-score streak analysis. Their original input, hardware and source attribution remain unchanged; these are not new webcam accuracy measurements.
+- [SYS-06 evaluation checks](SYS-06/): historical synthetic fixture outputs and owner calculation precheck for the shared evaluation implementation. These are not trained-model performance results or current release test counts.
+
+Report contents and embedded original paths are preserved. Two plot copies remain at `reports/emotion/final/` because the unchanged results notebook reads those paths. Older emotion experiments and 16 November SYS-05 records remain in `reports/` as historical evidence. No executable source, notebook, configuration or model was changed by this reorganization.

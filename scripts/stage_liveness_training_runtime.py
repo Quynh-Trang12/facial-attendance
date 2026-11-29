@@ -876,7 +876,7 @@ def restore(args, health):
     from facial_attendance.config import load_paths
 
     data = load_paths(
-        root / (getattr(args, "config", None) or "configs/project.toml"),
+        root / (getattr(args, "config", None) or "configs/paths.toml"),
         root=root,
         overrides={"liveness_data": getattr(args, "data_root", None)},
     ).liveness_data

@@ -33,7 +33,7 @@ Expected results:
 | Face class predictions | Top-1 accuracy=2/3 |
 | Liveness attempts | 6 total; 4 scored; spoof acceptance=1/3; live rejection=0; genuine-user blocking=2/3; 2 failures |
 
-All 71 tests (63 existing published tests plus 8 evaluation tests) passed locally. Recorded executions are under [reports/evaluation/sys06-fixtures](../reports/evaluation/sys06-fixtures). Tests also cover tied AUC=0.5, inverted AUC=0, validation-only threshold selection, tied threshold boundaries, invalid inputs, trial order/count mismatch, raw embedding distances and output-overwrite refusal.
+All 71 tests (63 existing published tests plus 8 evaluation tests) passed locally. Recorded executions are under [reports/evaluation/sys06-fixtures](../evidence/SYS-06/sys06-fixtures). Tests also cover tied AUC=0.5, inverted AUC=0, validation-only threshold selection, tied threshold boundaries, invalid inputs, trial order/count mismatch, raw embedding distances and output-overwrite refusal.
 
 ## Input contracts
 
