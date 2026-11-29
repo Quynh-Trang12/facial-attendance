@@ -12,6 +12,8 @@ The team's full-project [Google Sheets workbook](https://docs.google.com/spreads
 
 ## Start here
 
+The isolated individual build adds an opt-in [experimental Face + Voice demo](docs/phase2-multimodal.md).
+
 Extract the GitHub source ZIP or clone the repository, then use that folder as the working directory. Choose a route and a module below.
 
 - **Local execution:** [Set up Python and dependencies for your OS](docs/setup.md#1-open-a-terminal-and-select-the-environment), then choose a module below. [Tests](docs/setup.md#run-unit-tests) and the [device check](docs/setup.md#3-check-the-device) check implementation and runtime behavior.

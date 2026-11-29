@@ -1,0 +1,162 @@
+{
+  "format_version": 1,
+  "frozen_at_utc": "2026-11-28T17:44:45.999103+00:00",
+  "model_type": "RBF SVM",
+  "candidate": "svm_3",
+  "model_parameters": {
+    "C": 4.0,
+    "gamma": 0.002
+  },
+  "model_sha256": "a108b58f092fca561cc96bfa2f2d358ab24724f6004304f652ae8c70038c246a",
+  "training_config": {
+    "seed": 42,
+    "train_fraction": 0.6,
+    "validation_fraction": 0.2,
+    "positive_pairs_per_speaker": 80,
+    "queries_per_speaker": 20,
+    "reference_count": 3,
+    "blas_threads": 2,
+    "audio": {
+      "version": 1,
+      "sample_rate": 16000,
+      "min_seconds": 2.0,
+      "max_seconds": 4.0,
+      "max_input_seconds": 60.0,
+      "trim_db": 35,
+      "min_rms": 0.001,
+      "clip_amplitude": 0.999,
+      "max_clipped_fraction": 0.01,
+      "target_peak": 0.95,
+      "resample_type": "soxr_hq",
+      "n_mfcc": 20,
+      "n_mels": 64,
+      "n_fft": 400,
+      "hop_length": 160,
+      "delta_width": 9
+    },
+    "svm_candidates": [
+      {
+        "C": 1.0,
+        "gamma": "scale"
+      },
+      {
+        "C": 4.0,
+        "gamma": "scale"
+      },
+      {
+        "C": 4.0,
+        "gamma": 0.002
+      }
+    ]
+  },
+  "dataset": {
+    "name": "LibriSpeech dev-clean",
+    "resource": "https://www.openslr.org/12/",
+    "archive": "https://www.openslr.org/resources/12/dev-clean.tar.gz",
+    "checksum_source": "https://www.openslr.org/resources/12/md5sum.txt",
+    "official_mirror_checksum": "https://openslr.magicdatatech.com/resources/12/md5sum.txt",
+    "license": "CC BY 4.0",
+    "official_md5": "42e2234ba48799c1f50f24a7926300a1",
+    "archive_bytes": 337926286,
+    "archive_sha256": "76f87d090650617fca0cac8f88b9416e0ebf80350acb97b343a85fa903728ab3"
+  },
+  "dataset_summary": {
+    "speakers": 40,
+    "chapters": 97,
+    "recordings": 2703,
+    "total_hours": 5.387811319444444,
+    "min_seconds": 1.445,
+    "max_seconds": 32.645,
+    "mean_seconds": 7.175775342212356,
+    "sample_rates": {
+      "16000": 2703
+    },
+    "channels": {
+      "1": 2703
+    }
+  },
+  "manifest_sha256": "6db3fdd135ae39f4ebaef4db0ee0a228196bb8a9a5568924d90d41dbe7edd065",
+  "code_sha256": {
+    "train.py": "b4e521ab0c664a99a610e8ba8f46285886717e730f23556d2da338fd584f247d",
+    "evaluate.py": "2df02d5ea21a682d8711cb6b4afaaa3893a6586cecc6c5c648636178b4b1102b",
+    "src/audio.py": "f3d0ab67ede99f3db3834b627411df7ba4c2cc5f368a2a041a458125538a17f3",
+    "src/cache.py": "f214a6b95c2df9efbbb38ef7a3dac508ef34c69d39253e7eb49c4393a599a5b8",
+    "src/protocol.py": "8c4b5ab0129eade9daf2fb27f6bf99866cc2f6ea1092eeecbb4e6d49ed94e527",
+    "src/metrics.py": "5fef899a97206125a6a660e80759f6c4b16ae735346c3472da753c529c4264c5",
+    "src/inference.py": "1525002bdb16a14d39af0dff464483c810a32ded7f38de1fa1c07a09ae83b6a3",
+    "src/experiment.py": "c0a462d5fd737d02952a7997e8f3e88f48d97b7a1cecf6be9760a64ca4d7db4f",
+    "src/profiles.py": "6a16692ebcbb6dbaaf3d33c5525059d70c196038156b3115213755393e4d3988"
+  },
+  "audio": {
+    "version": 1,
+    "sample_rate": 16000,
+    "min_seconds": 2.0,
+    "max_seconds": 4.0,
+    "max_input_seconds": 60.0,
+    "trim_db": 35,
+    "min_rms": 0.001,
+    "clip_amplitude": 0.999,
+    "max_clipped_fraction": 0.01,
+    "target_peak": 0.95,
+    "resample_type": "soxr_hq",
+    "n_mfcc": 20,
+    "n_mels": 64,
+    "n_fft": 400,
+    "hop_length": 160,
+    "delta_width": 9
+  },
+  "feature_signature": "336c3689ddf798c53cdd4a227ed24480a9409ca217d9206d2d068299eb870b83",
+  "feature_dimensions": 120,
+  "seed": 42,
+  "reference_count": 3,
+  "aggregation": "mean_decision_score",
+  "threshold": -0.18925016559630206,
+  "threshold_source": "validation multi-reference trials",
+  "environment": {
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "dependencies": {
+      "numpy": "2.2.6",
+      "scipy": "1.15.3",
+      "scikit-learn": "1.6.1",
+      "librosa": "0.11.0",
+      "soundfile": "0.13.1",
+      "sounddevice": "0.5.2",
+      "joblib": "1.5.1",
+      "matplotlib": "3.10.3",
+      "threadpoolctl": "3.6.0",
+      "numba": "0.68.1",
+      "soxr": "1.1.0",
+      "nbformat": "5.10.4",
+      "nbclient": "0.10.2",
+      "ipykernel": "6.29.5"
+    }
+  },
+  "model_reload_check": {
+    "validation_probe_trials": 32,
+    "max_absolute_score_difference": 0.0
+  },
+  "validation": {
+    "threshold": -0.18925016559630206,
+    "genuine": 160,
+    "impostor": 160,
+    "confusion_matrix": [
+      [
+        149,
+        11
+      ],
+      [
+        12,
+        148
+      ]
+    ],
+    "accuracy": 0.928125,
+    "precision": 0.9308176100628931,
+    "recall": 0.925,
+    "f1": 0.9278996865203761,
+    "far": 0.06875,
+    "frr": 0.075,
+    "roc_auc": 0.974921875,
+    "eer": 0.07499999999999996
+  }
+}

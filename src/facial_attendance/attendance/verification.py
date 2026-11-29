@@ -78,6 +78,7 @@ class AttendanceVerification:
         self._attempt_id = uuid4().hex
         self._started_at = self._clock()
         self._person_id = None
+        self._voice_approved_at = None
         self._region = None
         self._auto_write_failed = False
 
@@ -238,7 +239,23 @@ class AttendanceVerification:
         )
         if verified:
             self._auto_retry_in_progress = False
+            self._voice_approved_at = expected.captured_at
         return verified
+
+    def voice_context(self, *, require_current):
+        """Expose the same live attempt used by attendance, including its freshness."""
+        approved_at = self._voice_approved_at
+        if (
+            self._session_id is None
+            or self._session_id != self.service.session_id
+            or self._person_id is None
+            or approved_at is None
+            or not self._fresh(approved_at)
+            or self._clock() - approved_at > self._gate.config.maximum_gap_seconds
+            or (require_current and not self.service.state.can_record)
+        ):
+            return None
+        return self._session_id, self._attempt_id, self._person_id
 
     def record_automatically(self):
         """Write through the service only on a current, sustained live match."""

@@ -462,6 +462,7 @@ class LiveWebcamApp:
         released_liveness=None,
         attendance=None,
         attendance_verification=None,
+        voice=None,
     ):
         import tkinter as tk
         from tkinter import ttk
@@ -482,6 +483,7 @@ class LiveWebcamApp:
         self._local_workspace = local_profile_store is not None
         self.released_liveness = released_liveness
         self._attendance_verification = attendance_verification
+        self._voice_view = None
         self.liveness_preview = None
         if released_liveness is not None:
             if not self._local_workspace or liveness_trial is not None:
@@ -918,6 +920,24 @@ class LiveWebcamApp:
         # is now read-only inside the independent diagnostics window.
         self.emotion_display_info = tk.StringVar()
         self._debug_visible = False
+        if voice is not None:
+            from .voice_client import VoiceClient
+            from .voice_view import VoiceView
+
+            if (
+                not self._dashboard
+                or attendance_verification is None
+                or attendance is not None
+            ):
+                raise ValueError(
+                    "Experimental voice requires the read-only trained dashboard."
+                )
+            database, device = voice
+            self._voice_view = VoiceView(
+                self._dashboard,
+                attendance_verification,
+                VoiceClient.local(database, device),
+            )
         self._render()
         self._timer = root.after(0, self._tick)
 
@@ -1045,6 +1065,9 @@ class LiveWebcamApp:
             return
         self.live.reset()
         self._registration_requested = False
+        voice_view = getattr(self, "_voice_view", None)
+        if voice_view is not None:
+            voice_view.model.cancel("Camera restarted. Wait for a new live face match.")
         attendance_verification = getattr(self, "_attendance_verification", None)
         if attendance_verification is not None:
             attendance_verification.reset()
@@ -1393,6 +1416,28 @@ class LiveWebcamApp:
                 liveness_preview.advance(packet.captured_at, pending_at=pending_at)
             else:
                 liveness_preview.clear()
+        voice_view = getattr(self, "_voice_view", None)
+        if voice_view is not None:
+            from .voice_session import FaceClaim
+
+            context = attendance_verification.voice_context(require_current=False)
+            claim = None
+            if usable and not attendance_paused and context is not None:
+                session, attempt, identity = context
+                matcher = self.adapters.matcher
+                with matcher._lock:
+                    profile = matcher._gallery.get(identity)
+                if profile is not None and profile.person_id == identity:
+                    claim = FaceClaim(
+                        session, attempt, identity, profile.created_at, profile.name
+                    )
+            current = (
+                claim
+                if attendance_verification.voice_context(require_current=True)
+                == context
+                else None
+            )
+            voice_view.update(claim, current)
         # Sample the newest camera frame only when the single detector slot is
         # free. Starting a sample invalidates every previous capture/context.
         # With AENet, let the joined result finish and render once before taking
@@ -2106,6 +2151,9 @@ class LiveWebcamApp:
         if self._closed:
             return
         self._closed = True
+        voice_view = getattr(self, "_voice_view", None)
+        if voice_view is not None:
+            voice_view.close()
         attendance_verification = getattr(self, "_attendance_verification", None)
         if attendance_verification is not None:
             attendance_verification.service.end_session()
@@ -2254,6 +2302,14 @@ def main(argv=None) -> int:
         help="Select a separate SQLite profile database in the local workspace.",
     )
     parser.add_argument(
+        "--experimental-multimodal",
+        action="store_true",
+        help="Use live Face + Liveness + Speaker Verification in an isolated, non-persistent attendance simulation.",
+    )
+    parser.add_argument(
+        "--voice-device", type=int, help="PortAudio input index for experimental voice."
+    )
+    parser.add_argument(
         "--attendance",
         action="store_true",
         help="Show attendance controls. Recording requires isolated attendance test mode.",
@@ -2318,9 +2374,27 @@ def main(argv=None) -> int:
         parser.error(
             "The three-model trial requires Face and Emotion checkpoints in automatic preview mode."
         )
+    experimental = args.experimental_multimodal
+    if experimental and (
+        not args.local_workspace
+        or args.detector != "yunet"
+        or args.liveness_trial_checkpoint
+        or args.attendance
+        or args.attendance_db is not None
+        or args.attendance_verification_test
+        or args.attendance_auto_retry_test
+        or args.attendance_auto_record_test
+        or args.local_profile_db is not None
+    ):
+        parser.error(
+            "Experimental mode requires the trained local workspace and its separate demo profiles, "
+            "with no attendance writer or test-recording flags."
+        )
+    if args.voice_device is not None and not experimental:
+        parser.error("--voice-device requires --experimental-multimodal.")
     if args.local_workspace and (
         args.dev_manual
-        or args.demo_camera
+        or (args.demo_camera and not experimental)
         or args.gallery
         or not args.face_checkpoint
         or not args.emotion_checkpoint
@@ -2387,7 +2461,9 @@ def main(argv=None) -> int:
             )
         liveness_checkpoint = LOCAL_LIVENESS_CHECKPOINT
 
-    if args.attendance_verification_test and liveness_checkpoint is None:
+    if (
+        args.attendance_verification_test or experimental
+    ) and liveness_checkpoint is None:
         parser.error(
             "Candidate verification requires the released AENet-Full checkpoint."
         )
@@ -2422,6 +2498,7 @@ def main(argv=None) -> int:
             parser.exit(1, f"Liveness trial unavailable: {error}\n")
     profile_store = None
     attendance = None
+    voice = None
     if args.local_workspace:
         from .local_profile_store import (
             LOCAL_BOX_PROFILE_DB,
@@ -2429,9 +2506,16 @@ def main(argv=None) -> int:
             LocalProfileStore,
         )
 
-        profile_store = LocalProfileStore(
-            args.local_profile_db or LOCAL_BOX_PROFILE_DB, crop_to_detector_box=True
-        )
+        face_database = args.local_profile_db or LOCAL_BOX_PROFILE_DB
+        if experimental:
+            from .voice_session import simulation_paths
+
+            try:
+                face_database, voice_database = simulation_paths(LOCAL_ARTIFACTS)
+            except (OSError, ValueError) as error:
+                parser.error(f"Experimental storage configuration is invalid: {error}")
+            voice = voice_database, args.voice_device
+        profile_store = LocalProfileStore(face_database, crop_to_detector_box=True)
         if args.attendance:
             from ..attendance.service import AttendanceService
             from ..attendance.store import AttendanceStore
@@ -2467,7 +2551,9 @@ def main(argv=None) -> int:
         import tkinter as tk
 
         import cv2
-        from PIL import ImageTk  # noqa: F401 — fail before camera startup if Tk bindings are missing.
+        from PIL import (
+            ImageTk,  # noqa: F401 — fail before camera startup if Tk bindings are missing.
+        )
     except ImportError as error:
         parser.exit(1, f"Webcam demo dependencies unavailable: {error}\n")
     if hasattr(cv2, "setNumThreads"):
@@ -2488,7 +2574,7 @@ def main(argv=None) -> int:
         ) as error:
             parser.exit(1, f"AENet-Full unavailable: {error}\n")
     attendance_verification = None
-    if args.attendance_verification_test:
+    if args.attendance_verification_test or experimental:
         from ..attendance.verification import AttendanceVerification
 
         def registered_name(person_id):
@@ -2497,6 +2583,10 @@ def main(argv=None) -> int:
                 entry = matcher._gallery.get(person_id)
                 return entry.name if entry is not None else None
 
+        if experimental:
+            from .voice_session import SimulationStore
+
+            store = SimulationStore()
         try:
             attendance_verification = AttendanceVerification(
                 store,
@@ -2509,7 +2599,8 @@ def main(argv=None) -> int:
             )
         except (ValueError, KeyError) as error:
             parser.error(f"Candidate attendance verification is unavailable: {error}")
-        attendance = attendance_verification.service
+        if not experimental:
+            attendance = attendance_verification.service
     try:
         root = tk.Tk()
     except tk.TclError as error:
@@ -2582,6 +2673,7 @@ def main(argv=None) -> int:
                 local_profile_store=profile_store,
                 attendance=attendance,
                 attendance_verification=attendance_verification,
+                voice=voice,
                 runtime_info={
                     "camera_index": None if args.demo_camera else args.camera,
                     "face_detector": detector_name,

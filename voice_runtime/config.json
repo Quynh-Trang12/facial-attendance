@@ -1,0 +1,32 @@
+{
+  "seed": 42,
+  "train_fraction": 0.6,
+  "validation_fraction": 0.2,
+  "positive_pairs_per_speaker": 80,
+  "queries_per_speaker": 20,
+  "reference_count": 3,
+  "blas_threads": 2,
+  "audio": {
+    "version": 1,
+    "sample_rate": 16000,
+    "min_seconds": 2.0,
+    "max_seconds": 4.0,
+    "max_input_seconds": 60.0,
+    "trim_db": 35,
+    "min_rms": 0.001,
+    "clip_amplitude": 0.999,
+    "max_clipped_fraction": 0.01,
+    "target_peak": 0.95,
+    "resample_type": "soxr_hq",
+    "n_mfcc": 20,
+    "n_mels": 64,
+    "n_fft": 400,
+    "hop_length": 160,
+    "delta_width": 9
+  },
+  "svm_candidates": [
+    {"C": 1.0, "gamma": "scale"},
+    {"C": 4.0, "gamma": "scale"},
+    {"C": 4.0, "gamma": 0.002}
+  ]
+}

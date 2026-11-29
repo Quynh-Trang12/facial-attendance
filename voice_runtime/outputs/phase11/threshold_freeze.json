@@ -1,0 +1,43 @@
+{
+  "phase": "1.1",
+  "status": "experimental_voice_attendance_operating_point",
+  "model_candidate": "svm_3",
+  "model_sha256": "a108b58f092fca561cc96bfa2f2d358ab24724f6004304f652ae8c70038c246a",
+  "original_freeze_sha256": "3fefa0c0014ffca4585d4e8a489071e6125df2d2e4b8c9dfa8fa99c80d4d1237",
+  "validation_scores_file": "validation_svm_3.csv",
+  "validation_scores_sha256": "b53dde966bfe32d3233dd2de6cb344834ade819523a454c228bd4b719f2dee9e",
+  "calibration_code_sha256": "d26407203af5d399c5daec77a8045dae1219730ede8b99383c45c02e9d1fc3a1",
+  "threshold": 0.1328387753555281,
+  "original_threshold": -0.18925016559630206,
+  "selection": "Lowest validation FRR at empirical FAR at most 5%; ties favor fewer false accepts then higher threshold.",
+  "rationale": "5% materially tightens validation FAR without the high validation false rejection burden of the 1% candidate.",
+  "score_rule": "Accept when the unrounded mean of three decision scores is at least the frozen threshold.",
+  "validation": {
+    "point": "far_at_most_5pct",
+    "threshold": 0.1328387753555281,
+    "impostor": 160,
+    "genuine": 160,
+    "false_accepts": 8,
+    "false_rejects": 18,
+    "true_rejects": 152,
+    "true_accepts": 142,
+    "far": 0.05,
+    "frr": 0.1125,
+    "accuracy": 0.91875,
+    "precision": 0.9466666666666667,
+    "recall": 0.8875,
+    "f1": 0.9161290322580645
+  },
+  "validation_roc_auc": 0.974921875,
+  "validation_interpolated_eer": 0.075,
+  "independent_evaluation_plan": {
+    "subset": "LibriSpeech test-clean",
+    "archive": "https://www.openslr.org/resources/12/test-clean.tar.gz",
+    "md5": "32fa31d27d2e1cad72775fee3f4849a9",
+    "reference_count": 3,
+    "queries_per_speaker": 20,
+    "seed": 42,
+    "rule": "Identities must be disjoint from every dev-clean split; score only this frozen policy."
+  },
+  "frozen_at_utc": "2026-11-28T18:00:39.072133+00:00"
+}

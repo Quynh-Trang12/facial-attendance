@@ -1,0 +1,114 @@
+{
+  "phase": "1.1",
+  "generated_at_utc": "2026-11-28T18:07:42.117248+00:00",
+  "model_type": "RBF SVM",
+  "model_sha256": "a108b58f092fca561cc96bfa2f2d358ab24724f6004304f652ae8c70038c246a",
+  "original_artifacts_verified": 35,
+  "original_training_environment": {
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "dependencies": {
+      "numpy": "2.2.6",
+      "scipy": "1.15.3",
+      "scikit-learn": "1.6.1",
+      "librosa": "0.11.0",
+      "soundfile": "0.13.1",
+      "sounddevice": "0.5.2",
+      "joblib": "1.5.1",
+      "matplotlib": "3.10.3",
+      "threadpoolctl": "3.6.0",
+      "numba": "0.68.1",
+      "soxr": "1.1.0",
+      "nbformat": "5.10.4",
+      "nbclient": "0.10.2",
+      "ipykernel": "6.29.5"
+    }
+  },
+  "feature_signature": "336c3689ddf798c53cdd4a227ed24480a9409ca217d9206d2d068299eb870b83",
+  "aggregation": "mean_decision_score",
+  "reference_count": 3,
+  "threshold_freeze": {
+    "file": "threshold_freeze.json",
+    "sha256": "fec49119a1f8639d5b1e866fe8226a5dfdce2f26a7436cf46de9664b13b99c00",
+    "frozen_at_utc": "2026-11-28T18:00:39.072133+00:00",
+    "threshold": 0.1328387753555281
+  },
+  "validation": {
+    "scores_sha256": "b53dde966bfe32d3233dd2de6cb344834ade819523a454c228bd4b719f2dee9e",
+    "operating_point": {
+      "point": "far_at_most_5pct",
+      "threshold": 0.1328387753555281,
+      "impostor": 160,
+      "genuine": 160,
+      "false_accepts": 8,
+      "false_rejects": 18,
+      "true_rejects": 152,
+      "true_accepts": 142,
+      "far": 0.05,
+      "frr": 0.1125,
+      "accuracy": 0.91875,
+      "precision": 0.9466666666666667,
+      "recall": 0.8875,
+      "f1": 0.9161290322580645
+    },
+    "roc_auc": 0.974921875,
+    "descriptive_eer": 0.075
+  },
+  "independent_evaluation": {
+    "file": "independent_results.json",
+    "sha256": "ab207e17f038f0c5964eb561f4215b9865cbd031974bf1fdbe94a708049f86f1",
+    "cohort": "LibriSpeech test-clean",
+    "speakers": 40,
+    "metrics": {
+      "threshold": 0.1328387753555281,
+      "impostor": 800,
+      "genuine": 800,
+      "false_accepts": 124,
+      "false_rejects": 96,
+      "true_rejects": 676,
+      "true_accepts": 704,
+      "far": 0.155,
+      "frr": 0.12,
+      "accuracy": 0.8625,
+      "precision": 0.8502415458937198,
+      "recall": 0.88,
+      "f1": 0.8648648648648649,
+      "roc_auc": 0.938525,
+      "confusion_matrix": [
+        [
+          676,
+          124
+        ],
+        [
+          96,
+          704
+        ]
+      ]
+    }
+  },
+  "original_test": "Audited against saved scores only at the original threshold.",
+  "software_tests": {
+    "original": {
+      "passed": 21,
+      "total": 21,
+      "log": "original-regression.log"
+    },
+    "phase11": {
+      "passed": 10,
+      "total": 10,
+      "log": "phase11-regression.log"
+    }
+  },
+  "physical_microphone": {
+    "windows_device_enumeration": "passed",
+    "human_trials": 0,
+    "status": "pending",
+    "log_template": "microphone_trials_template.csv"
+  },
+  "inference_compatibility": {
+    "windows_py312_runtime": "verified",
+    "macos_arm64_py313_wheels": 26,
+    "macos_arm64_py313_runtime": "pending",
+    "facial_attendance_environment": "isolated from this experiment"
+  }
+}
